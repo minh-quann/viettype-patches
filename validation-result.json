@@ -1,0 +1,30 @@
+{
+  "success": true,
+  "outputPath": "dist/viettype-0.1.0.apk",
+  "packageName": "com.monet.inputmethod.hyper",
+  "packageVersion": "3.3.0",
+  "appliedPatches": [
+    "Telex và gợi ý tiếng Việt",
+    "Việt hóa WeType"
+  ],
+  "failedPatches": [],
+  "stepResults": [
+    {
+      "step": "PATCHING",
+      "success": true
+    },
+    {
+      "step": "REBUILDING",
+      "success": true
+    }
+  ],
+  "mppSha256": "073e9bfe08e78a09218b180f5f06d8e7a699fa8a06ab04c8fc0999be34a3062e",
+  "verification": {
+    "jvmAssertions": 77,
+    "artifactAssertions": 121,
+    "androidAssertions": 44,
+    "managerVersion": "2.3.0-dev.7",
+    "deviceSdk": 37,
+    "fullInstalledAppUiTested": false
+  }
+}

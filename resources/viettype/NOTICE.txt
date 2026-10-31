@@ -1,0 +1,17 @@
+VietType Local Patches 0.1.0
+Local Vietnamese localization and input extension by Quan and Codex.
+Extension and patch source: GPL-3.0-or-later; see LICENSE in the local repository.
+
+Vietnamese frequency data: hermitdave/FrequencyWords, content/2018/vi/vi_50k.txt
+https://github.com/hermitdave/FrequencyWords
+Based on the OpenSubtitles 2018 corpus (OPUS).
+Content license: Creative Commons Attribution-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-sa/4.0/
+The source frequency file is unchanged. vi-prefix.tsv is an index derived at build time
+by filtering alphabetic tokens and retaining the first twelve matches for each folded prefix.
+The derived index is also distributed under CC BY-SA 4.0.
+
+This project is not affiliated with Tencent, WeChat, HONOR, WeTypeHook or Morphe.
+The original APK and existing WeTypeHook/NPatch binaries are not included in the patch bundle.
+Translations of the original privacy messages describe the original application's claims;
+they do not constitute an independent audit of the original application.
