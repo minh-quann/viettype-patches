@@ -1,10 +1,16 @@
 # BuWin Keyboard — bản vá cục bộ
 
-MPP hiện tại: **`dist/buwin-keyboard-0.1.1.mpp`**. Áp dụng lên APK gốc WeType kính lỏng **3.3.0 / 999999**, package `com.monet.inputmethod.hyper`.
+MPP hiện tại: **`dist/buwin-keyboard-0.1.2.mpp`**. Áp dụng lên APK gốc WeType kính lỏng **3.3.0 / 999999**, package `com.monet.inputmethod.hyper`.
 
 Theo yêu cầu của người dùng, từ bản 0.1.1 chỉ kiểm tra trên PC. Không cài gói kiểm thử, cập nhật app hay đổi bàn phím trên điện thoại. Script cài gói kiểm thử đã bị vô hiệu hóa.
 
-## Sửa trong 0.1.1
+## Sửa trong 0.1.2
+
+- Bỏ hẳn phần vẽ và nhận chạm của ứng viên gốc; chỉ hàng tiếng Việt được vẽ trong vùng gợi ý. Giữ nền kính của host. Không dùng lớp nền alpha để che chữ phía dưới.
+- Khi native tự bật lại View ứng viên, nó vẫn không được vẽ hoặc nhận chạm.
+- MPP trong Honor được ghi đè vào đường dẫn cũ `viettype-0.1.0.mpp`; nội dung là bản 0.1.2.
+
+## Các sửa đổi giữ từ 0.1.1
 
 - Đổi tên ứng dụng, mục chọn bàn phím và launcher thành **BuWin Keyboard**.
 - Bỏ LinearLayout bọc ngoài IME gây sai chiều cao. Giữ nguyên View gốc, parent và layout parameters; đặt gợi ý trong vùng ứng viên có sẵn.

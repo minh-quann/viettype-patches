@@ -5,7 +5,7 @@ import zipfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-apk = root / 'dist/buwin-keyboard-0.1.1.apk'
+apk = root / 'dist/buwin-keyboard-0.1.2.apk'
 def keys(value):
     if isinstance(value, dict):
         if isinstance(value.get('id'), list): yield value

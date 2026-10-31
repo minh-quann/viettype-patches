@@ -7,7 +7,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 dist = root / 'dist'
 dist.mkdir(exist_ok=True)
-version = '0.1.1'
+version = '0.1.2'
 manifest = '\r\n'.join([
     'Manifest-Version: 1.0', 'Name: BuWin Keyboard Local Patches',
     'Description: Vietnamese localization and Telex for WeType glass 3.3.0',

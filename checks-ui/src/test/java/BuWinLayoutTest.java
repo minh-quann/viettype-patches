@@ -1,5 +1,9 @@
 import android.app.Application;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.text.InputType;
+import android.view.MotionEvent;
 import android.inputmethodservice.InputMethodService;
 import android.view.View;
 import android.view.ViewGroup;
@@ -7,6 +11,7 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
+import android.widget.TextView;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -28,6 +33,18 @@ public class BuWinLayoutTest {
     }
     static class Service extends InputMethodService {
         Service(Context context) { attachBaseContext(context); }
+    }
+    static class NativeStrip extends RelativeLayout {
+        int originalDraws, originalTouches;
+        NativeStrip(Context context) { super(context); }
+        @Override protected void dispatchDraw(Canvas canvas) {
+            if (Vietnamese.drawSuggestions(this, canvas)) return;
+            originalDraws++; super.dispatchDraw(canvas);
+        }
+        @Override public boolean dispatchTouchEvent(MotionEvent event) {
+            if (Vietnamese.routeSuggestionsTouch(this, event)) return true;
+            originalTouches++; return super.dispatchTouchEvent(event);
+        }
     }
     private void assertGeometry(int width, int height, int stripHeight) {
         Context context = RuntimeEnvironment.getApplication();
@@ -90,5 +107,41 @@ public class BuWinLayoutTest {
         Key space = new Key("space");
         assertTrue(Vietnamese.hideLanguageSwitch(space)); assertEquals("enter", space.anchor);
         Key letter = new Key("S3_key_a"); assertFalse(Vietnamese.hideLanguageSwitch(letter));
+    }
+    @Test public void nativeCandidatesNeverDrawOrReceiveTouchesUnderVietnameseSuggestions() {
+        Context context = RuntimeEnvironment.getApplication();
+        Service service = new Service(context);
+        EditorInfo info = new EditorInfo(); info.inputType = InputType.TYPE_CLASS_TEXT;
+        context.getSharedPreferences("viettype", 0).edit().putBoolean("enabled", true).commit();
+        Vietnamese.start(service, info);
+        NativeStrip host = new NativeStrip(context);
+        TextView chinese = new TextView(context);
+        chinese.setText("了 币");
+        host.addView(chinese, new RelativeLayout.LayoutParams(-1, -1));
+        Vietnamese.attachSuggestionHost(service, host);
+        host.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY));
+        host.layout(0, 0, 1080, 120);
+        // Native refresh can make old candidate views visible again. They must still never draw.
+        chinese.setVisibility(View.VISIBLE);
+        Canvas canvas = new Canvas(Bitmap.createBitmap(1080, 120, Bitmap.Config.ARGB_8888));
+        host.draw(canvas);
+        assertEquals("Native candidate drawing must be bypassed, not merely covered by alpha", 0, host.originalDraws);
+        LinearLayout row = (LinearLayout) host.findViewWithTag("buwin-suggestions");
+        View toggle = row.getChildAt(0);
+        assertTrue("Suggestion toggle must have layout bounds", toggle.getWidth() > 0 && toggle.getHeight() > 0);
+        float x = row.getLeft() + (toggle.getLeft() + toggle.getRight()) / 2f;
+        float y = row.getTop() + (toggle.getTop() + toggle.getBottom()) / 2f;
+        long now = android.os.SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
+        MotionEvent up = MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_UP, x, y, 0);
+        try { assertTrue(host.dispatchTouchEvent(down)); assertTrue(host.dispatchTouchEvent(up)); }
+        finally { down.recycle(); up.recycle(); }
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals("Touches must never reach native Chinese candidates", 0, host.originalTouches);
+        assertEquals("EN", ((TextView) row.getChildAt(0)).getText().toString());
+        // Drawing ownership remains exclusive in EN as well: no Chinese strip can reappear.
+        host.draw(canvas); assertEquals(0, host.originalDraws);
+        Vietnamese.stop();
+        assertFalse(Vietnamese.drawSuggestions(host, canvas));
     }
 }

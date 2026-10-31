@@ -29,5 +29,5 @@ if ($LASTEXITCODE -ne 0) { throw 'Patch compilation failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Patch DEX compilation failed' }
 & python scripts\package.py
 if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
-& java '-Dfile.encoding=UTF-8' -jar $cliJar list-patches --patches=dist\buwin-keyboard-0.1.1.mpp
+& java '-Dfile.encoding=UTF-8' -jar $cliJar list-patches --patches=dist\buwin-keyboard-0.1.2.mpp
 if ($LASTEXITCODE -ne 0) { throw 'Morphe failed to load patch bundle' }

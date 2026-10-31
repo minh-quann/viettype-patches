@@ -269,6 +269,11 @@ public final class VietTypePatches {
             b.extendWith(() -> resource("extensions/viettype.dex"));
             b.execute(ctx -> {
                 String keyListener = "Lcom/tencent/wetype/plugin/hld/key/d;";
+                String candidate = "Lcom/tencent/wetype/plugin/hld/candidate/ImeCandidateView;";
+                gate(method(ctx, candidate, "dispatchDraw", "Landroid/graphics/Canvas;"),
+                    "invoke-static/range {p0 .. p1}, " + EXT + "->drawSuggestions(Landroid/view/ViewGroup;Landroid/graphics/Canvas;)Z");
+                insert(method(ctx, candidate, "dispatchTouchEvent", "Landroid/view/MotionEvent;"), 0,
+                    "invoke-static/range {p0 .. p1}, " + EXT + "->routeSuggestionsTouch(Landroid/view/ViewGroup;Landroid/view/MotionEvent;)Z\nmove-result v0\nif-eqz v0, :buwin_original_touch\nconst/4 v0, 0x1\nreturn v0\n:buwin_original_touch\nnop");
                 gate(method(ctx, "Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/b$d;", "a", "Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/bean/KeyData;"),
                     "invoke-static/range {p1 .. p1}, " + EXT + "->hideLanguageSwitch(Ljava/lang/Object;)Z");
                 gate(method(ctx, keyListener, "P", "Ltj/h;"), "invoke-static {}, " + EXT + "->active()Z");

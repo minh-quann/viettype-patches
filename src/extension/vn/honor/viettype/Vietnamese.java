@@ -3,6 +3,7 @@ package vn.honor.viettype;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Canvas;
 import android.graphics.drawable.GradientDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.text.InputType;
@@ -18,6 +19,10 @@ public final class Vietnamese {
     private static WeakReference<InputMethodService> current = new WeakReference<>(null);
     private static WeakReference<LinearLayout> bar = new WeakReference<>(null);
     private static WeakReference<View> inputRoot = new WeakReference<>(null);
+    private static WeakReference<View> pressedSuggestion = new WeakReference<>(null);
+    private static android.os.Handler suggestionHandler;
+    private static Runnable suggestionLongPress;
+    private static boolean suggestionLongPressed;
     private static final StringBuilder raw = new StringBuilder();
     private static String rendered = "";
     private static boolean enabled = true, eligible = true, deleting, loading;
@@ -84,7 +89,7 @@ public final class Vietnamese {
         if (ic != null && raw.length() > 0) ic.finishComposingText();
         clear(); refresh();
     }
-    public static void stop() { finish(); current.clear(); expected = -1; }
+    public static void stop() { cancelSuggestionGesture(); finish(); current.clear(); expected = -1; }
     public static void selection(int oldStart, int oldEnd, int start, int end, int composingStart, int composingEnd) {
         if (raw.length() == 0) { expected = end; return; }
         if (start != end || (end != expected && end != composingEnd)) { finish(); expected = end; }
@@ -222,6 +227,65 @@ public final class Vietnamese {
         bar = new WeakReference<>(row);
         refresh();
     }
+    private static LinearLayout ownedSuggestions(ViewGroup host) {
+        LinearLayout row = bar.get();
+        return current.get() != null && row != null && row.getParent() == host ? row : null;
+    }
+    public static boolean drawSuggestions(ViewGroup host, Canvas canvas) {
+        LinearLayout row = ownedSuggestions(host);
+        if (row == null) return false;
+        int saved = canvas.save();
+        try {
+            canvas.translate(row.getLeft(), row.getTop());
+            row.draw(canvas);
+        } finally { canvas.restoreToCount(saved); }
+        // The host background has already been drawn by View.draw. Do not dispatch
+        // any original candidate/association/toolbar children beneath this strip.
+        return true;
+    }
+    public static boolean routeSuggestionsTouch(ViewGroup host, MotionEvent event) {
+        LinearLayout row = ownedSuggestions(host);
+        if (row == null) return false;
+        float x = event.getX() - row.getLeft(), y = event.getY() - row.getTop();
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            cancelSuggestionGesture();
+            for (int i = 0; i < row.getChildCount(); i++) {
+                View child = row.getChildAt(i);
+                if (child.isClickable() && hitSuggestion(child, x, y)) {
+                    pressedSuggestion = new WeakReference<>(child); child.setPressed(true);
+                    if (child.isLongClickable()) {
+                        suggestionHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+                        suggestionLongPress = () -> {
+                            if (pressedSuggestion.get() == child) suggestionLongPressed = child.performLongClick();
+                        };
+                        suggestionHandler.postDelayed(suggestionLongPress, ViewConfiguration.getLongPressTimeout());
+                    }
+                    break;
+                }
+            }
+        } else if (action == MotionEvent.ACTION_UP) {
+            View child = pressedSuggestion.get();
+            boolean click = child != null && !suggestionLongPressed && hitSuggestion(child, x, y);
+            cancelSuggestionGesture();
+            if (click) child.performClick();
+        } else if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_POINTER_DOWN
+            || (action == MotionEvent.ACTION_MOVE && pressedSuggestion.get() != null && !hitSuggestion(pressedSuggestion.get(), x, y))) {
+            cancelSuggestionGesture();
+        }
+        // Consume the strip as a whole so the old Chinese candidates cannot receive taps.
+        return true;
+    }
+    private static boolean hitSuggestion(View child, float x, float y) {
+        return child.getVisibility() == View.VISIBLE && x >= child.getLeft() && x < child.getRight()
+            && y >= child.getTop() && y < child.getBottom();
+    }
+    private static void cancelSuggestionGesture() {
+        View child = pressedSuggestion.get(); if (child != null) child.setPressed(false);
+        pressedSuggestion.clear();
+        if (suggestionHandler != null && suggestionLongPress != null) suggestionHandler.removeCallbacks(suggestionLongPress);
+        suggestionHandler = null; suggestionLongPress = null; suggestionLongPressed = false;
+    }
     public static int enterIcon(View keyboard) {
         InputMethodService s = current.get();
         EditorInfo info = s == null ? null : s.getCurrentInputEditorInfo();
@@ -267,6 +331,7 @@ public final class Vietnamese {
         if (android.os.Looper.myLooper() != service.getMainLooper()) {
             new android.os.Handler(service.getMainLooper()).post(Vietnamese::refresh); return;
         }
+        cancelSuggestionGesture();
         row.removeAllViews();
         boolean dark = (service.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         GradientDrawable bg = new GradientDrawable();
@@ -312,7 +377,7 @@ public final class Vietnamese {
     private static void showHelp(InputMethodService s) {
         android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(s)
             .setTitle("BuWin Keyboard")
-            .setMessage("Telex: aa → â, aw → ă, ee → ê, oo → ô, ow → ơ, uw hoặc w → ư, dd → đ.\n\nDấu: s sắc · f huyền · r hỏi · x ngã · j nặng. Gõ lại phím dấu để bỏ dấu; z để xóa dấu tiếng Việt.\n\nChạm VI/EN để đổi chế độ. Chạm gợi ý để chọn từ. Từ điển chạy cục bộ; không lưu nội dung gõ.\n\nÔ mật khẩu, email, URL và số dùng chế độ nhập gốc.\n\nBản vá BuWin Keyboard 0.1.1 — thử nghiệm.")
+            .setMessage("Telex: aa → â, aw → ă, ee → ê, oo → ô, ow → ơ, uw hoặc w → ư, dd → đ.\n\nDấu: s sắc · f huyền · r hỏi · x ngã · j nặng. Gõ lại phím dấu để bỏ dấu; z để xóa dấu tiếng Việt.\n\nChạm VI/EN để đổi chế độ. Chạm gợi ý để chọn từ. Từ điển chạy cục bộ; không lưu nội dung gõ.\n\nÔ mật khẩu, email, URL và số dùng chế độ nhập gốc.\n\nBản vá BuWin Keyboard 0.1.2 — thử nghiệm.")
             .setPositiveButton("Đã hiểu", null).create();
         Window w = dialog.getWindow();
         if (w != null && s.getWindow() != null) {

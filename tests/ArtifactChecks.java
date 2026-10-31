@@ -20,8 +20,8 @@ public class ArtifactChecks {
     private static TableBlock table(byte[] data) throws Exception { return TableBlock.load(new ByteArrayInputStream(data)); }
     public static void main(String[] args) throws Exception {
         try (ZipFile original = new ZipFile("../original/liquid-glass-3.3.0.apk");
-             ZipFile patched = new ZipFile("dist/buwin-keyboard-0.1.1.apk");
-             ZipFile mpp = new ZipFile("dist/buwin-keyboard-0.1.1.mpp")) {
+             ZipFile patched = new ZipFile("dist/buwin-keyboard-0.1.2.apk");
+             ZipFile mpp = new ZipFile("dist/buwin-keyboard-0.1.2.mpp")) {
             check(mpp.getEntry("classes.dex") != null, "Android MPP DEX present");
             check(mpp.getEntry("vn/honor/patches/VietTypePatches.class") != null, "JVM patch classes present");
             check(mpp.getEntry("extensions/viettype.dex") != null, "Input extension present");
@@ -50,7 +50,7 @@ public class ArtifactChecks {
                 if (!entry.getName().matches("classes[0-9]*\\.dex")) continue;
                 DexBackedDexFile dex = DexBackedDexFile.fromInputStream(Opcodes.getDefault(), new BufferedInputStream(patched.getInputStream(entry)));
                 for (ClassDef cls : dex.getClasses()) {
-                    if (!Arrays.asList("Lcom/tencent/wetype/plugin/hld/WxHldService;", "Lcom/tencent/wetype/plugin/hld/key/d;", "Lcom/facebook/react/views/text/ReactRawTextShadowNode;", "Lcom/tencent/tinker/loader/app/TinkerApplication;").contains(cls.getType())) continue;
+                    if (!Arrays.asList("Lcom/tencent/wetype/plugin/hld/WxHldService;", "Lcom/tencent/wetype/plugin/hld/key/d;", "Lcom/facebook/react/views/text/ReactRawTextShadowNode;", "Lcom/tencent/tinker/loader/app/TinkerApplication;", "Lcom/tencent/wetype/plugin/hld/candidate/ImeCandidateView;").contains(cls.getType())) continue;
                     int found = 0;
                     for (Method method : cls.getMethods()) {
                         if (method.getImplementation() == null) continue;
@@ -67,6 +67,7 @@ public class ArtifactChecks {
             check(calls.getOrDefault("Lcom/tencent/wetype/plugin/hld/key/d;", 0) == 3, "All three key event hooks present");
             check(calls.getOrDefault("Lcom/facebook/react/views/text/ReactRawTextShadowNode;", 0) == 1, "React Native translation hook present");
             check(calls.getOrDefault("Lcom/tencent/tinker/loader/app/TinkerApplication;", 0) == 1, "Application translation initialization hook present");
+            check(calls.getOrDefault("Lcom/tencent/wetype/plugin/hld/candidate/ImeCandidateView;", 0) == 2, "Native candidate drawing and touch dispatch both replaced");
         }
         System.out.println("PASS " + assertions + " APK/MPP artifact assertions");
     }

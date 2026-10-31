@@ -9,7 +9,7 @@ sys.path.insert(0, str(root.parent / 'tools/hermes-dec/src'))
 from hermes_dec.parsers.hbc_file_parser import HBCReader
 
 total = 0
-with zipfile.ZipFile(root.parent / 'original/liquid-glass-3.3.0.apk') as source, zipfile.ZipFile(root / 'dist/buwin-keyboard-0.1.1.apk') as target:
+with zipfile.ZipFile(root.parent / 'original/liquid-glass-3.3.0.apk') as source, zipfile.ZipFile(root / 'dist/buwin-keyboard-0.1.2.apk') as target:
     for name in ['feedback', 'general', 'platform', 'setup']:
         old = source.read('assets/' + name + '.hbc')
         new = target.read('assets/' + name + '.hbc')

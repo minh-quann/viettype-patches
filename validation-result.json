@@ -1,6 +1,6 @@
 {
   "success": true,
-  "outputPath": "dist/buwin-keyboard-0.1.1.apk",
+  "outputPath": "dist/buwin-keyboard-0.1.2.apk",
   "packageName": "com.monet.inputmethod.hyper",
   "packageVersion": "3.3.0",
   "appliedPatches": [
@@ -18,15 +18,14 @@
       "success": true
     }
   ],
-  "bundleVersion": "0.1.1",
-  "mppSha256": "fa7b1f7c7218d9639af4c40ebb07ec47da246899d87684954c00f880272a09e7",
+  "bundleVersion": "0.1.2",
+  "mppSha256": "433e43ea1d0f918ff65a3359487555b259cd72b2838fcf64f8aa3d14cc464afa",
   "verification": {
     "jvmCoreAssertions": 77,
-    "artifactAssertions": 117,
+    "artifactAssertions": 118,
     "keyboardAssetBrandingAssertions": 333,
-    "desktopAndroidLayoutTests": 5,
-    "hermesBundlesParsed": 4,
-    "hermesFunctionBodiesUnchanged": 23546,
+    "desktopAndroidLayoutTests": 6,
+    "nativeCandidateDrawAndTouchRegressionPassed": true,
     "testsOnRealPhone": false,
     "fullInstalledAppUiTested": false
   }
