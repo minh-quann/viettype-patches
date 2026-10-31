@@ -1,66 +1,47 @@
-# VietType Local Patches
+# BuWin Keyboard — bản vá cục bộ
 
-Bản vá cục bộ cho **WeType kính lỏng 3.3.0**, package `com.monet.inputmethod.hyper`, versionCode `999999`.
+MPP hiện tại: **`dist/buwin-keyboard-0.1.1.mpp`**. Áp dụng lên APK gốc WeType kính lỏng **3.3.0 / 999999**, package `com.monet.inputmethod.hyper`.
 
-Tệp dùng trong Morphe: **`dist/viettype-0.1.0.mpp`**. Bản đầu tiên này được đánh dấu thử nghiệm để phân biệt với một bản đã kiểm thử đầy đủ giao diện thực tế.
+Theo yêu cầu của người dùng, từ bản 0.1.1 chỉ kiểm tra trên PC. Không cài gói kiểm thử, cập nhật app hay đổi bàn phím trên điện thoại. Script cài gói kiểm thử đã bị vô hiệu hóa.
 
-## Tính năng
+## Sửa trong 0.1.1
 
-- Việt hóa tài nguyên Android, nhãn bố cục bàn phím, văn bản React Native và trang tùy chỉnh hiệu ứng của WeTypeHook. Bảng dịch có 945 cặp nguồn–đích, kiểm tra giữ nguyên các biến định dạng.
-- Gõ Telex: `aa aw ee oo ow uw dd`, `w → ư`, dấu `s f r x j`, hoàn tác bằng cách gõ lặp và xóa dấu bằng `z`.
-- Chọn chế độ VI/EN bằng nút trên thanh gợi ý. Nhấn giữ nút để xem hướng dẫn.
-- Gợi ý hoàn thành từ tiếng Việt từ danh sách tần suất 50.000 mục, xử lý cục bộ. Chạm một từ để chọn và thêm dấu cách.
-- Giữ lại phần bàn phím và module tạo hiệu ứng kính lỏng; bổ sung một hàng gợi ý tiếng Việt phía trên bàn phím.
-- Ô mật khẩu, email, URL và số đi theo đường nhập gốc của WeType. EN cũng dùng bộ xử lý gốc; tính năng tiếng Việt hoạt động trên bố cục QWERTY.
+- Đổi tên ứng dụng, mục chọn bàn phím và launcher thành **BuWin Keyboard**.
+- Bỏ LinearLayout bọc ngoài IME gây sai chiều cao. Giữ nguyên View gốc, parent và layout parameters; đặt gợi ý trong vùng ứng viên có sẵn.
+- Ẩn phím giữa dấu cách và Enter, mở rộng dấu cách tới Enter; chặn mã native tự bật lại phím đó.
+- Enter dùng icon theo thao tác của ô nhập: xuống dòng, gửi, tìm kiếm, tiếp hoặc hoàn tất.
+- Việt hóa trực tiếp bảng chuỗi trong bốn bundle Hermes; thêm đường dịch cho Fabric, tiêu đề native và placeholder. Bản trước chỉ chặn ReactRawTextShadowNode nên bỏ sót đường hiển thị mới.
+- Giữ Telex, chuyển VI/EN trên thanh gợi ý và từ điển cục bộ 50.000 mục.
 
-Đây là gợi ý hoàn thành từ, chưa có mô hình dự đoán từ kế tiếp theo ngữ cảnh hay học từ cá nhân. Nội dung tải từ máy chủ, văn bản nằm sẵn trong ảnh, log gỡ lỗi và các chuỗi ví dụ pinyin không thuộc bảng dịch giao diện. Các tính năng giọng nói và AI của ứng dụng gốc không được đổi thành dịch vụ tiếng Việt.
+Chữ do người dùng nhập và kết quả từ máy chủ không bị thay bằng bản dịch hoặc xóa tự động. Hình minh họa có chữ bên trong chưa được kiểm chứng trực quan trong đợt này. Không tuyên bố đã kiểm thử toàn bộ app sau cài trên máy thật.
 
-## Dùng trong Morphe
+## Dùng với Morphe trên PC
 
-1. Nhập tệp MPP cục bộ vào Morphe Manager.
-2. Chọn chính APK `备用液态玻璃输入法_V3.3.0_V3 (1).APK` trong Download.
-3. Chọn cả hai patch **Việt hóa WeType** và **Telex và gợi ý tiếng Việt**, rồi vá bằng Morphe. Patch Telex phụ thuộc vào patch Việt hóa.
-4. Dùng khóa ký hiện tại của Morphe cho bản cài đặt. Nếu bản gốc đang cài có chữ ký khác, không thể cập nhật đè trực tiếp; công cụ build này không tự gỡ hoặc thay bản đó.
+Nhập MPP mới, chọn APK **gốc** `liquid-glass-3.3.0-original.apk` trong Honor, bật cả **Việt hóa BuWin Keyboard** và **Telex và gợi ý tiếng Việt**, rồi vá. Dùng khóa Morphe đang dùng nếu cần cùng chữ ký để cập nhật.
 
-APK nguồn SHA-256:
+Honor chỉ nhận MPP mới và giữ nguyên APK gốc. APK chưa ký trong `dist` là đầu ra kiểm tra build, không phải APK nguồn.
 
-```text
-f0271552c359cdf04bfac303d9d31580c80a08c03bebf6e7b5c5647de1b1647c
-```
+SHA-256 nguồn: `f0271552c359cdf04bfac303d9d31580c80a08c03bebf6e7b5c5647de1b1647c`.
 
-APK trong `dist` là đầu ra **chưa ký**, chỉ dùng kiểm chứng build. Tệp MPP không chứa APK nguồn, khóa Morphe của người dùng hoặc các thư viện native Tencent.
+## Kiểm tra trên PC
 
-## Build cục bộ trên Windows
-
-Cần JDK 21, Python 3 và PowerShell. ADB chỉ cần khi chạy kiểm thử trên điện thoại.
+Cần JDK 21, Python 3, PowerShell và APK gốc ở `../original/liquid-glass-3.3.0.apk`.
 
 ```powershell
 ./scripts/bootstrap.ps1
 ./build.ps1
 ./test.ps1
-```
-
-Bootstrap tải công cụ phát hành công khai theo phiên bản và SHA-256 cố định. Dự án dùng Java API của Morphe Patcher 2.0.0, đóng gói cả JVM class và Android DEX trong MPP. Không cần token GitHub hay GitHub Packages. Công cụ được đặt ở thư mục `../tools` và không commit vào Git.
-
-Sau khi có APK thử trong `dist`:
-
-```powershell
 ./verify-artifacts.ps1
-./scripts/android-test.ps1
+python tests/check_layout_assets.py
+./scripts/test-layout.ps1
 ```
 
-Kiểm thử Android cài **gói kiểm thử riêng** `vn.honor.viettype.tests`, rồi gỡ gói đó sau khi chạy; không thay bàn phím mặc định hoặc cập nhật app đang dùng. Có thể dùng `-KeepInstalled` để giữ gói kiểm thử khi cần chẩn đoán. Kiểm thử dùng InputConnection Android thật với một editor kiểm thử, nạp DEX đã vá qua ART và nạp MPP bằng API của Morphe Manager đang cài. Nó chưa thay thế việc mở app đã vá và kiểm tra toàn bộ giao diện, thao tác chạm, bố cục ngang/dọc và hiệu ứng kính lỏng trên màn hình.
+`checks-ui` dùng Robolectric/JUnit để đo View Android trong JVM trên PC; không tạo hoặc cài APK kiểm thử lên điện thoại. Gradle dùng trong đợt kiểm tra: 9.8.2.
 
-Sửa bản dịch trong `translations/android-vi.tsv`, `translations/hermes-vi.tsv` và `translations/extra.json`; build sẽ tạo lại bảng JSON. Các tệp `*-source.json` giữ chỉ mục nguồn cố định cho TSV. Không cần giải mã APK lại để sửa bản dịch.
+Build dùng công cụ công khai theo phiên bản/SHA-256 cố định; không cần token GitHub. MPP chứa JVM class và Android DEX. Repo chỉ commit cục bộ, không có remote.
 
-## Kiểm chứng
+Bản dịch ở `translations`. `scripts/translate_hbc.py` giữ string ID và bytecode, cập nhật các con trỏ tuyệt đối khi mở rộng bảng chuỗi Hermes v85. Các bundle được phân tích lại và so sánh code từng hàm.
 
-Các kết quả đã xác nhận được ghi trong `VALIDATION.md`. Mỗi lần build MPP có tệp SHA-256 đi kèm. Các log thao tác tạm được để trong `logs` hoặc thư mục phân tích bên ngoài Git.
+## Giấy phép
 
-## Giấy phép và nguồn
-
-Mã patch và extension: GPL-3.0-or-later. Danh sách tần suất tiếng Việt: [FrequencyWords](https://github.com/hermitdave/FrequencyWords), dữ liệu OpenSubtitles 2018/OPUS, CC BY-SA 4.0, giữ nguyên tệp nguồn. Gson 2.13.2 dùng trong MPP theo Apache-2.0. Xem `resources/viettype/NOTICE.txt` và `third-party`.
-
-Tham khảo cấu trúc bundle: [Morphe patches template](https://github.com/MorpheApp/morphe-patches-template), [Hushfacebook](https://github.com/SysAdminDoc/Hushfacebook). Dự án này độc lập với Tencent, WeTypeHook, HONOR và Morphe.
-
-Repo chỉ được commit cục bộ; không cấu hình remote hoặc workflow phát hành GitHub.
+Mã patch/extension: GPL-3.0-or-later. Dữ liệu FrequencyWords/OpenSubtitles: CC BY-SA 4.0; Gson: Apache-2.0. Xem `LICENSE`, `third-party` và `resources/viettype/NOTICE.txt`. APK gốc, khóa ký và thư viện native Tencent không nằm trong Git. MPP chứa bundle giao diện dẫn xuất cho bản APK cố định này, chỉ lưu cục bộ.

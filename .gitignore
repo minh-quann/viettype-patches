@@ -4,3 +4,5 @@
 /logs/
 *.class
 __pycache__/
+/checks-ui/.gradle/
+/checks-ui/build/

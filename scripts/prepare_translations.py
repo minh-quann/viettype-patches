@@ -28,6 +28,13 @@ if hermes_sources.exists():
         index, translated = line.split('\t', 1)
         mapping[sources[int(index)]] = translated.replace('\\n', '\n').replace('\\u0020', ' ')
 if extra.exists(): mapping.update(json.loads(extra.read_text(encoding='utf-8')))
+mapping.update({
+    '系统输入法': 'BuWin Keyboard', '微信输入法': 'BuWin Keyboard',
+    'WeType UI Enhanced': 'BuWin Keyboard', '键盘模块设置': 'BuWin Keyboard',
+    '一': '—', '丨': '│', '丿': '╱', '丶': '•',
+})
+for source, translated in list(mapping.items()):
+    mapping[source] = translated.replace('Bàn phím hệ thống', 'BuWin Keyboard').replace('Bàn phím kính lỏng', 'BuWin Keyboard')
 output = root / 'resources/viettype/translations.json'
 output.parent.mkdir(parents=True, exist_ok=True)
 output.write_text(json.dumps(mapping, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

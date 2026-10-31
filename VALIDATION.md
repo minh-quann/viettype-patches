@@ -1,36 +1,28 @@
-# Kiểm chứng VietType 0.1.0
+# BuWin Keyboard 0.1.1 — kiểm tra trên PC
 
-Ngày: 31/10/2026, múi giờ Asia/Saigon.
+Ngày: 31/10/2026. Không cài app kiểm thử hoặc cập nhật bàn phím trên điện thoại trong đợt sửa 0.1.1.
 
-## Đầu vào và đầu ra
+MPP: `buwin-keyboard-0.1.1.mpp`.
 
-- APK nguồn: `com.monet.inputmethod.hyper`, 3.3.0 / 999999.
-- SHA-256 nguồn: `f0271552c359cdf04bfac303d9d31580c80a08c03bebf6e7b5c5647de1b1647c`.
-- MPP: `dist/viettype-0.1.0.mpp`, 1.095.769 byte.
-- SHA-256 MPP: `073e9bfe08e78a09218b180f5f06d8e7a699fa8a06ab04c8fc0999be34a3062e`.
-- Bản sao trên điện thoại: `/sdcard/Download/VietType/viettype-0.1.0.mpp`; SHA-256 trên thiết bị khớp bản cục bộ.
+SHA-256: `fa7b1f7c7218d9639af4c40ebb07ec47da246899d87684954c00f880272a09e7`.
 
-## Kết quả
+APK gốc vẫn có SHA-256 `f0271552c359cdf04bfac303d9d31580c80a08c03bebf6e7b5c5647de1b1647c`.
 
 | Kiểm tra | Kết quả |
 |---|---|
-| Build MPP, nhận diện hai patch bằng Morphe Desktop 1.20.0 / Patcher 2.0.0 | Đạt |
-| Vá đúng APK nguồn với `--validate`, build lại APK chưa ký | Đạt, hai patch thành công, không có patch lỗi |
-| Bộ Telex và truy vấn từ điển trên JVM | 77 kiểm tra đạt |
-| Cấu trúc APK/MPP, hook, tài nguyên đã biên dịch | 121 kiểm tra đạt |
-| Kiểm thử Android trên HONOR WKL-AN20, SDK 37 | 44 kiểm tra đạt |
-| Nạp MPP DEX bằng API của Morphe Manager 2.3.0-dev.7 đang cài | ResourcePatch và BytecodePatch đều nạp được |
-| Nạp chỉ mục từ điển bằng luồng bất đồng bộ của extension | Đạt |
-| Kiểm tra placeholder trong bảng dịch | Đạt |
+| Build MPP và vá đúng APK gốc bằng Morphe Desktop với `--validate` | Đạt, cả hai patch thành công |
+| Telex và truy vấn từ điển trên JVM | 77 kiểm tra đạt |
+| APK/MPP, hook và tài nguyên đã biên dịch | 117 kiểm tra đạt |
+| JSON bàn phím và nhãn ứng dụng đã biên dịch | 333 kiểm tra đạt trên 36 bố cục |
+| Đo View Android bằng Robolectric trên PC | 5 bài kiểm tra đạt |
+| Phân tích độc lập bốn bundle Hermes bằng hermes-dec | Đạt, code của 23.546 hàm và bảng exception không đổi |
 
-Các kiểm tra Android bao gồm nhập “tiếng Việt”, liên kết key parameter WeType, vùng composing thật, xóa dấu từng phím, xóa emoji, vùng chọn, đổi con trỏ, đổi editor, kết thúc phiên nhập, ngoại lệ mật khẩu/email/số, hiển thị và chọn gợi ý, chuyển VI/EN và nạp các lớp đã vá qua ART. Gói kiểm thử có editor riêng; không nhập văn bản vào app của người dùng.
+Năm bài kiểm tra View đo bố cục dọc, ngang, kích thước gọn, khung `wrap_content` trong giới hạn chiều cao màn hình, và kiểm tra mã native không thể bật lại phím ngôn ngữ bị bỏ. Chúng xác nhận View gốc không bị thay parent, không bị đổi layout parameters và hàng gợi ý không tăng chiều cao khung nhập.
 
-Kiểm tra artifact xác nhận các thư viện native, bốn bundle Hermes, loader NPatch và cấu hình NPatch giữ nguyên byte; đủ mười lời gọi hook đã được chèn vào bốn lớp gốc. Module hiệu ứng có 66 chuỗi tài nguyên được dịch và ba nhãn chữ Hán viết trực tiếp trong DEX được thay bằng tiếng Việt.
+Các kiểm tra asset xác nhận 31 định nghĩa Enter dùng icon và vẫn giữ function code 2; 16 định nghĩa phím chuyển ngôn ngữ bị ẩn/thu chiều rộng về 0; dấu cách không còn neo vào phím bị bỏ. Tất cả nhãn ứng dụng theo locale cùng nhãn launcher đã biên dịch thành BuWin Keyboard.
 
-Lần vá cuối dịch 601 mục tài nguyên Android. Bảng tra cứu có 945 cặp nguồn–đích. Chỉ mục gợi ý gồm 88.167 hàng tiền tố được tạo từ danh sách tần suất 50.000 mục.
+Bốn bundle được dịch trực tiếp 502 chuỗi, thay vì chỉ dựa vào renderer cũ. Bảng dịch tổng có 949 cặp nguồn–đích và giữ nguyên placeholder. Các đường TextTransform/Fabric, tiêu đề native và placeholder cũng được nối vào bảng dịch.
 
-## Phạm vi chưa xác nhận
+Đã kiểm tra cấu trúc và kích thước View trong mô phỏng JVM; chưa có kiểm chứng trực quan toàn bộ giao diện kính lỏng sau cài trên máy thật. Ảnh có chữ nằm bên trong và nội dung máy chủ chưa được bảo đảm Việt hóa. Không dùng các kết quả kiểm thử 0.1.0 để tuyên bố đã kiểm tra phần sửa 0.1.1 trên thiết bị.
 
-Chưa cài đè app đã vá lên bản đang dùng; chưa kiểm thử toàn bộ màn hình của ứng dụng sau cài đặt, chạm phím thật liên tục, xoay màn hình, giao diện từng app nhập liệu hoặc hiệu ứng kính lỏng sau ký bằng khóa Morphe. Kiểm tra API Manager xác nhận khả năng nạp bundle; lần vá đầy đủ được thực hiện bằng Morphe Desktop, chưa thao tác vá qua giao diện Manager.
-
-Vì vậy 0.1.0 được ghi là bản thử nghiệm, chưa phải xác nhận hoạt động hoàn hảo trong mọi ứng dụng. Bàn phím mặc định và app bàn phím đang cài trên điện thoại không được thay đổi trong quá trình tạo bản vá.
+MPP mới chỉ được chép vào thư mục Honor trên PC. APK được giữ ở đó là APK gốc, không phải APK đã vá.

@@ -36,7 +36,7 @@ public final class VietTypePatches {
     private static final String EXT = "Lvn/honor/viettype/Vietnamese;";
     private static final String TRANSLATOR = "Lvn/honor/viettype/Translator;";
     private static Compatibility target() {
-        return new Compatibility("com.monet.inputmethod.hyper", "WeType Kính lỏng", "Bản mod 3.3.0 từ Download",
+        return new Compatibility("com.monet.inputmethod.hyper", "BuWin Keyboard", "Bản mod 3.3.0 từ Download",
             ApkFileType.APK, Integer.valueOf(0x7CB8E8), null,
             Collections.singletonList(new AppTarget("3.3.0", 999999, false, Integer.valueOf(24), "WeType kính lỏng NPatch")), FormFactor.MOBILE);
     }
@@ -56,7 +56,7 @@ public final class VietTypePatches {
         return f;
     }
     public static final ResourcePatch vietnameseResources = PatchKt.resourcePatch(
-        "Việt hóa WeType", "Dịch tài nguyên Android, nhãn bàn phím và nội dung React Native sang tiếng Việt.", true, b -> {
+        "Việt hóa BuWin Keyboard", "Dịch tài nguyên Android, nhãn bàn phím và bundle React Native sang tiếng Việt.", true, b -> {
             b.compatibleWith(target());
             b.execute(ctx -> {
                 try {
@@ -74,6 +74,9 @@ public final class VietTypePatches {
                     if (count == 0) throw new IllegalStateException("Không tìm thấy chuỗi cần dịch: resource APK không khớp.");
                     File keyboards = ctx.get("assets/keyboard/output", true);
                     translateJsonFiles(keyboards, map);
+                    brandManifest(ctx.get("AndroidManifest.xml", true));
+                    for (String bundle : Arrays.asList("feedback", "general", "setup", "platform"))
+                        copy(ctx, "hermes/" + bundle + ".hbc", "assets/" + bundle + ".hbc");
                     translateModule(ctx.get("assets/npatch/modules/com.xposed.wetypehook.apk", true), map);
                     copy(ctx, "viettype/translations.json", "assets/viettype/translations.json");
                     copy(ctx, "viettype/vi-frequency.txt", "assets/viettype/vi-frequency.txt");
@@ -100,6 +103,7 @@ public final class VietTypePatches {
                 for (int i = 0; i < strings.getLength(); i++) {
                     Element node = (Element) strings.item(i);
                     String value = node.getTextContent(), translated = map.get(value);
+                    if (node.getAttribute("name").equals("monet_name") || node.getAttribute("name").equals("str0301")) translated = "BuWin Keyboard";
                     if (translated != null && !translated.equals(value)) {
                         // Preserve markup/spans and formatting in complex resources.
                         if (node.getElementsByTagName("*").getLength() != 0) continue;
@@ -114,6 +118,19 @@ public final class VietTypePatches {
             }
         }
         return count;
+    }
+    private static void brandManifest(File file) throws Exception {
+        Document document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file);
+        for (String tag : Arrays.asList("application", "service", "activity")) {
+            NodeList nodes = document.getElementsByTagName(tag);
+            for (int i = 0; i < nodes.getLength(); i++) {
+                Element node = (Element) nodes.item(i);
+                String name = node.getAttribute("android:name");
+                if (tag.equals("application") || name.endsWith("WxHldService") || name.endsWith("WeTypeHookLauncherActivity"))
+                    node.setAttribute("android:label", "BuWin Keyboard");
+            }
+        }
+        TransformerFactory.newInstance().newTransformer().transform(new DOMSource(document), new StreamResult(file));
     }
     private static void translateModule(File module, Map<String, String> map) throws IOException {
         File temporary = new File(module.getParentFile(), module.getName() + ".viettype-tmp");
@@ -190,8 +207,39 @@ public final class VietTypePatches {
         for (File file : files) {
             Object object;
             try (Reader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) { object = gson.fromJson(reader, Object.class); }
-            try (Writer writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) { gson.toJson(translateObject(object, map), writer); }
+            translateObject(object, map);
+            polishKeyboard(object);
+            try (Writer writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) { gson.toJson(object, writer); }
         }
+    }
+    @SuppressWarnings("unchecked")
+    private static void polishKeyboard(Object value) {
+        if (value instanceof List) { for (Object item : (List<?>) value) polishKeyboard(item); return; }
+        if (!(value instanceof Map)) return;
+        Map<String, Object> key = (Map<String, Object>) value;
+        Object id = key.get("id");
+        if (id instanceof List) {
+            List<?> ids = (List<?>) id;
+            int n = ids.size();
+            if (ids.contains("enSwitch") || ids.contains("chSwitch")) {
+                key.put("isVisible", Collections.nCopies(n, false));
+                for (String dimension : Arrays.asList("width", "mergeWidth", "leftPadding", "rightPadding")) key.put(dimension, Collections.nCopies(n, 0));
+            }
+            if (ids.contains("space")) {
+                Object anchor = key.get("toLeftOf");
+                if (anchor instanceof List) {
+                    List<Object> anchors = (List<Object>) anchor;
+                    for (int i = 0; i < anchors.size(); i++) if (anchors.get(i).equals("enSwitch") || anchors.get(i).equals("chSwitch")) anchors.set(i, "enter");
+                }
+            }
+            if (ids.contains("enter")) {
+                key.put("mainText", Collections.nCopies(n, ""));
+                key.put("drawerType", Collections.nCopies(n, "imageType"));
+                key.put("imgSrc", Collections.nCopies(n, "@drawable/icon_keys_return"));
+                key.put("iconWidth", Collections.nCopies(n, 64)); key.put("iconHeight", Collections.nCopies(n, 64));
+            }
+        }
+        for (Object child : key.values()) if (child instanceof List || child instanceof Map) polishKeyboard(child);
     }
     private static MutableMethod method(BytecodePatchContext ctx, String type, String name, String... parameters) {
         MutableClass cls = ctx.mutableClassDefBy(type);
@@ -221,6 +269,8 @@ public final class VietTypePatches {
             b.extendWith(() -> resource("extensions/viettype.dex"));
             b.execute(ctx -> {
                 String keyListener = "Lcom/tencent/wetype/plugin/hld/key/d;";
+                gate(method(ctx, "Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/b$d;", "a", "Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/bean/KeyData;"),
+                    "invoke-static/range {p1 .. p1}, " + EXT + "->hideLanguageSwitch(Ljava/lang/Object;)Z");
                 gate(method(ctx, keyListener, "P", "Ltj/h;"), "invoke-static {}, " + EXT + "->active()Z");
                 gate(method(ctx, keyListener, "R", "Ltj/h;", "Z"),
                     "invoke-static/range {p1 .. p1}, " + EXT + "->press(Ljava/lang/Object;)Z");
@@ -248,6 +298,23 @@ public final class VietTypePatches {
                     "invoke-static/range {p0 .. p0}, " + TRANSLATOR + "->init(Landroid/content/Context;)V");
                 insert(method(ctx, "Lcom/facebook/react/views/text/ReactRawTextShadowNode;", "setText", "Ljava/lang/String;"), 0,
                     "invoke-static/range {p1 .. p1}, " + TRANSLATOR + "->translate(Ljava/lang/String;)Ljava/lang/String;\nmove-result-object p1");
+                insert(method(ctx, "Lcom/facebook/react/views/text/TextTransform;", "a", "Ljava/lang/String;", "Lcom/facebook/react/views/text/TextTransform;"), 0,
+                    "invoke-static/range {p0 .. p0}, " + TRANSLATOR + "->translate(Ljava/lang/String;)Ljava/lang/String;\nmove-result-object p0");
+                insert(method(ctx, "Lcom/tencent/wetype/plugin/hld/reactnative/view/b;", "setTitle", "Ljava/lang/String;"), 0,
+                    "invoke-static/range {p1 .. p1}, " + TRANSLATOR + "->translate(Ljava/lang/String;)Ljava/lang/String;\nmove-result-object p1");
+                insert(method(ctx, "Lcom/facebook/react/views/textinput/ReactTextInputManager;", "setPlaceholder", "Lcom/facebook/react/views/textinput/ReactEditText;", "Ljava/lang/String;"), 0,
+                    "invoke-static/range {p2 .. p2}, " + TRANSLATOR + "->translate(Ljava/lang/String;)Ljava/lang/String;\nmove-result-object p2");
+                MutableMethod enter = method(ctx, "Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/n;", "o0", "Ljava/lang/String;", "I", "Z");
+                for (int i = enter.getImplementation().getInstructions().size() - 1; i >= 0; i--) {
+                    com.android.tools.smali.dexlib2.iface.instruction.Instruction instruction = enter.getImplementation().getInstructions().get(i);
+                    if (!(instruction instanceof ReferenceInstruction)) continue;
+                    com.android.tools.smali.dexlib2.iface.reference.Reference ref = ((ReferenceInstruction) instruction).getReference();
+                    if (ref instanceof com.android.tools.smali.dexlib2.iface.reference.FieldReference && ((com.android.tools.smali.dexlib2.iface.reference.FieldReference) ref).getName().equals("icon_keys_return")) {
+                        int reg = ((OneRegisterInstruction) instruction).getRegisterA();
+                        insert(enter, i + 1, "invoke-static/range {p0 .. p0}, " + EXT + "->enterIcon(Landroid/view/View;)I\nmove-result v" + reg);
+                    }
+                }
+                insert(enter, 0, "const/16 p3, 0x1");
                 return Unit.INSTANCE;
             }); return Unit.INSTANCE;
         });

@@ -1,4 +1,5 @@
 param([switch]$KeepInstalled)
+throw 'Device test installation is disabled at the user request. Run checks-ui tests on the PC instead.'
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $toolRoot = [IO.Path]::GetFullPath('..\tools')

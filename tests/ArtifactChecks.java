@@ -20,8 +20,8 @@ public class ArtifactChecks {
     private static TableBlock table(byte[] data) throws Exception { return TableBlock.load(new ByteArrayInputStream(data)); }
     public static void main(String[] args) throws Exception {
         try (ZipFile original = new ZipFile("../original/liquid-glass-3.3.0.apk");
-             ZipFile patched = new ZipFile("dist/viettype-0.1.0.apk");
-             ZipFile mpp = new ZipFile("dist/viettype-0.1.0.mpp")) {
+             ZipFile patched = new ZipFile("dist/buwin-keyboard-0.1.1.apk");
+             ZipFile mpp = new ZipFile("dist/buwin-keyboard-0.1.1.mpp")) {
             check(mpp.getEntry("classes.dex") != null, "Android MPP DEX present");
             check(mpp.getEntry("vn/honor/patches/VietTypePatches.class") != null, "JVM patch classes present");
             check(mpp.getEntry("extensions/viettype.dex") != null, "Input extension present");
@@ -30,11 +30,11 @@ public class ArtifactChecks {
             check(patched.getEntry("assets/viettype/vi-prefix.tsv") != null, "Prebuilt Vietnamese prefix index installed");
             for (ZipEntry entry : Collections.list(original.entries())) {
                 String name = entry.getName();
-                if (name.startsWith("lib/") || name.endsWith(".hbc") || name.equals("assets/npatch/config.json") || name.equals("assets/npatch/loader.bin")) {
+                if (name.startsWith("lib/") || name.equals("assets/npatch/config.json") || name.equals("assets/npatch/loader.bin")) {
                     check(Arrays.equals(bytes(original, name), bytes(patched, name)), "Original binary retained: " + name);
                 }
             }
-            check(table(bytes(patched, "resources.arsc")).getStringPool().getString("Bàn phím kính lỏng") != null, "Vietnamese app name in compiled resources");
+            check(table(bytes(patched, "resources.arsc")).getStringPool().getString("BuWin Keyboard") != null, "BuWin app name in compiled resources");
             File module = new File("build/module-validation.apk");
             try (OutputStream out = new FileOutputStream(module)) { out.write(bytes(patched, "assets/npatch/modules/com.xposed.wetypehook.apk")); }
             try (ZipFile nested = new ZipFile(module)) {

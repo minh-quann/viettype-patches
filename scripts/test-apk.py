@@ -7,8 +7,8 @@ with zipfile.ZipFile(root / 'build/android-test/unsigned.apk', 'a', zipfile.ZIP_
     for path in sorted((root / 'resources').rglob('*')):
         if path.is_file(): z.write(path, 'assets/' + path.relative_to(root / 'resources').as_posix())
     buffer = io.BytesIO()
-    with zipfile.ZipFile(root / 'dist/viettype-0.1.0.apk') as patched, zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as dex:
+    with zipfile.ZipFile(root / 'dist/buwin-keyboard-0.1.1.apk') as patched, zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as dex:
         for name in patched.namelist():
             if '/' not in name and name.endswith('.dex'): dex.writestr(name, patched.read(name))
     z.writestr('assets/patched-dex.jar', buffer.getvalue())
-    z.write(root / 'dist/viettype-0.1.0.mpp', 'assets/viettype.mpp')
+    z.write(root / 'dist/buwin-keyboard-0.1.1.mpp', 'assets/viettype.mpp')

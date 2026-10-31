@@ -7,14 +7,14 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 dist = root / 'dist'
 dist.mkdir(exist_ok=True)
-version = '0.1.0'
+version = '0.1.1'
 manifest = '\r\n'.join([
-    'Manifest-Version: 1.0', 'Name: VietType Local Patches',
+    'Manifest-Version: 1.0', 'Name: BuWin Keyboard Local Patches',
     'Description: Vietnamese localization and Telex for WeType glass 3.3.0',
     f'Version: {version}', 'Patcher-Version: 2.0.0', 'Author: Quan',
     'License: GPL-3.0-or-later', '', ''
 ])
-output = dist / f'viettype-{version}.mpp'
+output = dist / f'buwin-keyboard-{version}.mpp'
 with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as z:
     z.writestr('META-INF/MANIFEST.MF', manifest)
     for path in sorted((root / 'build/patch').rglob('*.class')):

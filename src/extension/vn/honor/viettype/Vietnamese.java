@@ -17,6 +17,7 @@ import java.util.*;
 public final class Vietnamese {
     private static WeakReference<InputMethodService> current = new WeakReference<>(null);
     private static WeakReference<LinearLayout> bar = new WeakReference<>(null);
+    private static WeakReference<View> inputRoot = new WeakReference<>(null);
     private static final StringBuilder raw = new StringBuilder();
     private static String rendered = "";
     private static boolean enabled = true, eligible = true, deleting, loading;
@@ -55,6 +56,7 @@ public final class Vietnamese {
     }
     public static boolean active() { return current.get() != null && enabled && eligible; }
     public static void showInput() {
+        attachSuggestions();
         if (!active()) return;
         InputMethodService service = current.get();
         try {
@@ -177,20 +179,76 @@ public final class Vietnamese {
     }
     private static int dp(Context c, int n) { return Math.round(c.getResources().getDisplayMetrics().density * n); }
     public static View wrap(InputMethodService service, View original) {
-        if (original == null || "viettype-root".equals(original.getTag())) return original;
+        if (original == null) return null;
         current = new WeakReference<>(service);
         Translator.init(service);
-        LinearLayout root = new LinearLayout(service);
-        root.setTag("viettype-root"); root.setOrientation(LinearLayout.VERTICAL);
+        inputRoot = new WeakReference<>(original);
+        attachSuggestions();
+        original.post(Vietnamese::attachSuggestions);
+        loadDictionary(service.getApplicationContext());
+        // Keep WeType's root identity and layout parameters: its inset calculations depend on them.
+        return original;
+    }
+    private static ViewGroup findCandidateHost(View view) {
+        if (view instanceof ViewGroup && view.getClass().getName().equals("com.tencent.wetype.plugin.hld.candidate.ImeCandidateView")) return (ViewGroup) view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                ViewGroup found = findCandidateHost(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+    private static void attachSuggestions() {
+        InputMethodService service = current.get();
+        View root = inputRoot.get();
+        if (service == null || root == null) return;
+        ViewGroup host = findCandidateHost(root);
+        if (host != null) attachSuggestionHost(service, host);
+    }
+    public static void attachSuggestionHost(InputMethodService service, ViewGroup host) {
+        LinearLayout existing = bar.get();
+        if (existing != null && existing.getParent() == host) { existing.bringToFront(); return; }
         LinearLayout row = new LinearLayout(service);
+        row.setTag("buwin-suggestions");
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(service, 6), 0, dp(service, 6), 0);
-        root.addView(row, new LinearLayout.LayoutParams(-1, dp(service, 42)));
-        if (original.getParent() instanceof ViewGroup) ((ViewGroup) original.getParent()).removeView(original);
-        root.addView(original, new LinearLayout.LayoutParams(-1, -2));
+        // Overlay in the existing candidate strip. Never add height to the IME root.
+        if (host instanceof RelativeLayout) host.addView(row, new RelativeLayout.LayoutParams(-1, -1));
+        else if (host instanceof FrameLayout) host.addView(row, new FrameLayout.LayoutParams(-1, -1));
+        else host.addView(row, new ViewGroup.LayoutParams(-1, -1));
+        row.bringToFront(); row.setElevation(dp(service, 2));
         bar = new WeakReference<>(row);
-        loadDictionary(service.getApplicationContext());
-        refresh(); return root;
+        refresh();
+    }
+    public static int enterIcon(View keyboard) {
+        InputMethodService s = current.get();
+        EditorInfo info = s == null ? null : s.getCurrentInputEditorInfo();
+        int action = info == null || (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+            ? EditorInfo.IME_ACTION_NONE : info.imeOptions & EditorInfo.IME_MASK_ACTION;
+        String name = action == EditorInfo.IME_ACTION_SEARCH ? "abc_ic_search_api_material"
+            : action == EditorInfo.IME_ACTION_DONE ? "icon_setting_check_mark"
+            : action == EditorInfo.IME_ACTION_NEXT || action == EditorInfo.IME_ACTION_GO ? "abc_ic_go_search_api_material"
+            : action == EditorInfo.IME_ACTION_SEND ? "icon_ai_send" : "icon_keys_return";
+        int id = keyboard.getResources().getIdentifier(name, "drawable", keyboard.getContext().getPackageName());
+        if (id == 0) id = keyboard.getResources().getIdentifier("icon_keys_return", "drawable", keyboard.getContext().getPackageName());
+        return id;
+    }
+    public static boolean hideLanguageSwitch(Object key) {
+        try {
+            String id = (String) key.getClass().getMethod("getId").invoke(key);
+            if ("space".equals(id)) {
+                key.getClass().getMethod("setToLeftOf", String.class).invoke(key, "enter");
+                return true;
+            }
+            if ("enSwitch".equals(id) || "chSwitch".equals(id)) {
+                key.getClass().getMethod("setVisible", Boolean.class).invoke(key, Boolean.FALSE);
+                key.getClass().getMethod("setWidth", Float.class).invoke(key, Float.valueOf(0));
+                return true;
+            }
+        } catch (ReflectiveOperationException e) { android.util.Log.e("BuWin", "Cannot update native switch layout", e); }
+        return false;
     }
     private static TextView label(Context context, String text, boolean bold) {
         TextView v = new TextView(context);
@@ -214,6 +272,15 @@ public final class Vietnamese {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(dark ? 0x50202A39 : 0x60FFFFFF); bg.setCornerRadius(dp(service, 16));
         row.setBackground(bg);
+        // Cover only the existing strip; transparent backgrounds must not reveal original text below.
+        if (row.getParent() instanceof ViewGroup) {
+            ViewGroup host = (ViewGroup) row.getParent();
+            for (int i = 0; i < host.getChildCount(); i++) {
+                View child = host.getChildAt(i);
+                if (child != row && child.getVisibility() == View.VISIBLE) child.setVisibility(View.INVISIBLE);
+            }
+            row.bringToFront();
+        }
         TextView toggle = label(service, enabled ? "VI · Telex" : "EN", true);
         toggle.setContentDescription("Chuyển tiếng Việt / tiếng Anh");
         toggle.setOnClickListener(v -> {
@@ -244,8 +311,8 @@ public final class Vietnamese {
     }
     private static void showHelp(InputMethodService s) {
         android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(s)
-            .setTitle("Bàn phím tiếng Việt")
-            .setMessage("Telex: aa → â, aw → ă, ee → ê, oo → ô, ow → ơ, uw hoặc w → ư, dd → đ.\n\nDấu: s sắc · f huyền · r hỏi · x ngã · j nặng. Gõ lại phím dấu để bỏ dấu; z để xóa dấu tiếng Việt.\n\nChạm VI/EN để đổi chế độ. Chạm gợi ý để chọn từ. Từ điển chạy cục bộ; không lưu nội dung gõ.\n\nÔ mật khẩu, email, URL và số dùng chế độ nhập gốc.\n\nBản vá VietType 0.1.0 — thử nghiệm.")
+            .setTitle("BuWin Keyboard")
+            .setMessage("Telex: aa → â, aw → ă, ee → ê, oo → ô, ow → ơ, uw hoặc w → ư, dd → đ.\n\nDấu: s sắc · f huyền · r hỏi · x ngã · j nặng. Gõ lại phím dấu để bỏ dấu; z để xóa dấu tiếng Việt.\n\nChạm VI/EN để đổi chế độ. Chạm gợi ý để chọn từ. Từ điển chạy cục bộ; không lưu nội dung gõ.\n\nÔ mật khẩu, email, URL và số dùng chế độ nhập gốc.\n\nBản vá BuWin Keyboard 0.1.1 — thử nghiệm.")
             .setPositiveButton("Đã hiểu", null).create();
         Window w = dialog.getWindow();
         if (w != null && s.getWindow() != null) {

@@ -1,11 +1,11 @@
 {
   "success": true,
-  "outputPath": "dist/viettype-0.1.0.apk",
+  "outputPath": "dist/buwin-keyboard-0.1.1.apk",
   "packageName": "com.monet.inputmethod.hyper",
   "packageVersion": "3.3.0",
   "appliedPatches": [
     "Telex và gợi ý tiếng Việt",
-    "Việt hóa WeType"
+    "Việt hóa BuWin Keyboard"
   ],
   "failedPatches": [],
   "stepResults": [
@@ -18,13 +18,16 @@
       "success": true
     }
   ],
-  "mppSha256": "073e9bfe08e78a09218b180f5f06d8e7a699fa8a06ab04c8fc0999be34a3062e",
+  "bundleVersion": "0.1.1",
+  "mppSha256": "fa7b1f7c7218d9639af4c40ebb07ec47da246899d87684954c00f880272a09e7",
   "verification": {
-    "jvmAssertions": 77,
-    "artifactAssertions": 121,
-    "androidAssertions": 44,
-    "managerVersion": "2.3.0-dev.7",
-    "deviceSdk": 37,
+    "jvmCoreAssertions": 77,
+    "artifactAssertions": 117,
+    "keyboardAssetBrandingAssertions": 333,
+    "desktopAndroidLayoutTests": 5,
+    "hermesBundlesParsed": 4,
+    "hermesFunctionBodiesUnchanged": 23546,
+    "testsOnRealPhone": false,
     "fullInstalledAppUiTested": false
   }
 }

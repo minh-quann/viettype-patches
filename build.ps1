@@ -13,6 +13,8 @@ New-Item -ItemType Directory -Force build\patch,build\extension,build\extension-
 if ($LASTEXITCODE -ne 0) { throw 'Translation validation failed' }
 & python -X utf8 scripts\prepare_lexicon.py
 if ($LASTEXITCODE -ne 0) { throw 'Dictionary indexing failed' }
+& python -X utf8 scripts\translate_hbc.py
+if ($LASTEXITCODE -ne 0) { throw 'Hermes localization failed' }
 $extensionSources = @(Get-ChildItem src\extension -Recurse -Filter '*.java' | ForEach-Object FullName)
 & javac -encoding UTF-8 --release 8 -cp $androidJar -d build\extension @extensionSources
 if ($LASTEXITCODE -ne 0) { throw 'Extension compilation failed' }
@@ -27,5 +29,5 @@ if ($LASTEXITCODE -ne 0) { throw 'Patch compilation failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Patch DEX compilation failed' }
 & python scripts\package.py
 if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
-& java '-Dfile.encoding=UTF-8' -jar $cliJar list-patches --patches=dist\viettype-0.1.0.mpp
+& java '-Dfile.encoding=UTF-8' -jar $cliJar list-patches --patches=dist\buwin-keyboard-0.1.1.mpp
 if ($LASTEXITCODE -ne 0) { throw 'Morphe failed to load patch bundle' }
