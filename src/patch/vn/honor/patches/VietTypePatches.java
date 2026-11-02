@@ -35,32 +35,36 @@ public final class VietTypePatches {
     private static final String SERVICE = "Lcom/tencent/wetype/plugin/hld/WxHldService;";
     private static final String EXT = "Lvn/honor/viettype/Vietnamese;";
     private static final String TRANSLATOR = "Lvn/honor/viettype/Translator;";
+
     private static Compatibility target() {
         return new Compatibility("com.monet.inputmethod.hyper", "BuWin Keyboard", "Bản mod 3.3.0 từ Download",
             ApkFileType.APK, Integer.valueOf(0x7CB8E8), null,
             Collections.singletonList(new AppTarget("3.3.0", 999999, false, Integer.valueOf(24), "WeType kính lỏng NPatch")), FormFactor.MOBILE);
     }
+
     private static InputStream resource(String name) {
         InputStream stream = VietTypePatches.class.getClassLoader().getResourceAsStream(name);
         if (stream == null) throw new IllegalStateException("Missing bundle resource: " + name);
         return stream;
     }
+
     private static void copy(ResourcePatchContext ctx, String from, String to) {
         try (InputStream input = resource(from); OutputStream output = new FileOutputStream(file(ctx, to))) {
             byte[] data = new byte[8192]; int n; while ((n = input.read(data)) >= 0) output.write(data, 0, n);
         } catch (IOException e) { throw new IllegalStateException("Cannot write " + to, e); }
     }
+
     private static File file(ResourcePatchContext ctx, String path) {
         File f = ctx.get(path, false);
         if (f.getParentFile() != null) f.getParentFile().mkdirs();
         return f;
     }
+
     public static final ResourcePatch vietnameseResources = PatchKt.resourcePatch(
         "Việt hóa BuWin Keyboard", "Dịch tài nguyên Android, nhãn bàn phím và bundle React Native sang tiếng Việt.", true, b -> {
             b.compatibleWith(target());
             b.execute(ctx -> {
                 try {
-                    // Guard this specific modified input; generic Tencent WeType is not interchangeable.
                     File config = ctx.get("assets/npatch/config.json", true);
                     if (!config.isFile() || !new String(java.nio.file.Files.readAllBytes(config.toPath()), StandardCharsets.UTF_8)
                         .contains("com.monet.inputmethod.hyper")) throw new IllegalStateException("Cần đúng APK WeType kính lỏng NPatch 3.3.0.");
@@ -87,6 +91,7 @@ public final class VietTypePatches {
                 return Unit.INSTANCE;
             }); return Unit.INSTANCE;
         });
+
     private static int translateXml(File parent, Map<String, String> map) throws Exception {
         int count = 0;
         File[] dirs = parent.listFiles(f -> f.isDirectory() && f.getName().startsWith("values"));
@@ -105,7 +110,6 @@ public final class VietTypePatches {
                     String value = node.getTextContent(), translated = map.get(value);
                     if (node.getAttribute("name").equals("monet_name") || node.getAttribute("name").equals("str0301")) translated = "BuWin Keyboard";
                     if (translated != null && !translated.equals(value)) {
-                        // Preserve markup/spans and formatting in complex resources.
                         if (node.getElementsByTagName("*").getLength() != 0) continue;
                         node.setTextContent(translated); changed = true; count++;
                     }
@@ -119,6 +123,7 @@ public final class VietTypePatches {
         }
         return count;
     }
+
     private static void brandManifest(File file) throws Exception {
         Document document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file);
         for (String tag : Arrays.asList("application", "service", "activity")) {
@@ -130,8 +135,15 @@ public final class VietTypePatches {
                     node.setAttribute("android:label", "BuWin Keyboard");
             }
         }
+        Element root = document.getDocumentElement();
+        for (String perm : Arrays.asList("android.permission.READ_MEDIA_IMAGES", "android.permission.READ_EXTERNAL_STORAGE")) {
+            Element p = document.createElement("uses-permission");
+            p.setAttribute("android:name", perm);
+            root.appendChild(p);
+        }
         TransformerFactory.newInstance().newTransformer().transform(new DOMSource(document), new StreamResult(file));
     }
+
     private static void translateModule(File module, Map<String, String> map) throws IOException {
         File temporary = new File(module.getParentFile(), module.getName() + ".viettype-tmp");
         int count = 0;
@@ -140,7 +152,6 @@ public final class VietTypePatches {
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
                 String name = entry.getName();
-                // Nested module is loaded from assets by NPatch; it is not installed as a signed application.
                 if (name.startsWith("META-INF/") && (name.endsWith(".RSA") || name.endsWith(".SF") || name.endsWith(".DSA") || name.endsWith("MANIFEST.MF"))) continue;
                 output.putNextEntry(new ZipEntry(name));
                 try (InputStream data = input.getInputStream(entry)) {
@@ -166,6 +177,7 @@ public final class VietTypePatches {
         java.nio.file.Files.move(temporary.toPath(), module.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         System.out.println("VietType: translated " + count + " embedded module strings.");
     }
+
     private static byte[] translateModuleDex(InputStream input, Map<String, String> map) throws IOException {
         DexBackedDexFile original = DexBackedDexFile.fromInputStream(Opcodes.getDefault(), new BufferedInputStream(input));
         DexRewriter rewriter = new DexRewriter(new RewriterModule() {
@@ -188,6 +200,7 @@ public final class VietTypePatches {
         DexPool.writeTo(store, rewriter.getDexFileRewriter().rewrite(original));
         return store.getData();
     }
+
     @SuppressWarnings("unchecked")
     private static Object translateObject(Object value, Map<String, String> map) {
         if (value instanceof String) return map.getOrDefault(value, (String) value);
@@ -200,6 +213,7 @@ public final class VietTypePatches {
         }
         return value;
     }
+
     private static void translateJsonFiles(File directory, Map<String, String> map) throws IOException {
         File[] files = directory.listFiles(f -> f.getName().endsWith(".json"));
         if (files == null) throw new IOException("Missing keyboard JSON assets");
@@ -212,6 +226,7 @@ public final class VietTypePatches {
             try (Writer writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) { gson.toJson(object, writer); }
         }
     }
+
     @SuppressWarnings("unchecked")
     private static void polishKeyboard(Object value) {
         if (value instanceof List) { for (Object item : (List<?>) value) polishKeyboard(item); return; }
@@ -221,17 +236,6 @@ public final class VietTypePatches {
         if (id instanceof List) {
             List<?> ids = (List<?>) id;
             int n = ids.size();
-            if (ids.contains("enSwitch") || ids.contains("chSwitch")) {
-                key.put("isVisible", Collections.nCopies(n, false));
-                for (String dimension : Arrays.asList("width", "mergeWidth", "leftPadding", "rightPadding")) key.put(dimension, Collections.nCopies(n, 0));
-            }
-            if (ids.contains("space")) {
-                Object anchor = key.get("toLeftOf");
-                if (anchor instanceof List) {
-                    List<Object> anchors = (List<Object>) anchor;
-                    for (int i = 0; i < anchors.size(); i++) if (anchors.get(i).equals("enSwitch") || anchors.get(i).equals("chSwitch")) anchors.set(i, "enter");
-                }
-            }
             if (ids.contains("enter")) {
                 key.put("mainText", Collections.nCopies(n, ""));
                 key.put("drawerType", Collections.nCopies(n, "imageType"));
@@ -241,6 +245,7 @@ public final class VietTypePatches {
         }
         for (Object child : key.values()) if (child instanceof List || child instanceof Map) polishKeyboard(child);
     }
+
     private static MutableMethod method(BytecodePatchContext ctx, String type, String name, String... parameters) {
         MutableClass cls = ctx.mutableClassDefBy(type);
         List<MutableMethod> found = new ArrayList<>();
@@ -255,14 +260,17 @@ public final class VietTypePatches {
         if (m.getImplementation() == null) throw new IllegalStateException("Missing implementation: " + name);
         return m;
     }
+
     private static void insert(MutableMethod method, int index, String code) {
         InstructionExtensions.INSTANCE.addInstructions(method, index, code);
     }
+
     private static void gate(MutableMethod m, String call) {
         int locals = m.getImplementation().getRegisterCount() - 1 - m.getParameterTypes().size();
         if (locals < 1) throw new IllegalStateException("No scratch register: " + m.getName());
         insert(m, 0, call + "\nmove-result v0\nif-eqz v0, :viettype_original\nreturn-void\n:viettype_original\nnop");
     }
+
     public static final BytecodePatch vietnameseInput = PatchKt.bytecodePatch(
         "Telex và gợi ý tiếng Việt", "Bộ gõ Telex, chuyển VI/EN và gợi ý từ tiếng Việt cục bộ; giữ giao diện kính lỏng.", true, b -> {
             b.compatibleWith(target()); b.dependsOn(vietnameseResources);
@@ -270,17 +278,25 @@ public final class VietTypePatches {
             b.execute(ctx -> {
                 String keyListener = "Lcom/tencent/wetype/plugin/hld/key/d;";
                 String candidate = "Lcom/tencent/wetype/plugin/hld/candidate/ImeCandidateView;";
-                gate(method(ctx, candidate, "dispatchDraw", "Landroid/graphics/Canvas;"),
-                    "invoke-static/range {p0 .. p1}, " + EXT + "->drawSuggestions(Landroid/view/ViewGroup;Landroid/graphics/Canvas;)Z");
-                insert(method(ctx, candidate, "dispatchTouchEvent", "Landroid/view/MotionEvent;"), 0,
-                    "invoke-static/range {p0 .. p1}, " + EXT + "->routeSuggestionsTouch(Landroid/view/ViewGroup;Landroid/view/MotionEvent;)Z\nmove-result v0\nif-eqz v0, :buwin_original_touch\nconst/4 v0, 0x1\nreturn v0\n:buwin_original_touch\nnop");
-                gate(method(ctx, "Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/b$d;", "a", "Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/bean/KeyData;"),
-                    "invoke-static/range {p1 .. p1}, " + EXT + "->hideLanguageSwitch(Ljava/lang/Object;)Z");
+
+                // Hook native candidate selection to commit Vietnamese word and close candidate bar
+                gate(method(ctx, candidate, "a", "Lcom/tencent/wetype/plugin/hld/candidate/b;", "I", "J", "J"),
+                    "invoke-static/range {p1 .. p1}, " + EXT + "->onCandidateClicked(Ljava/lang/Object;)Z");
+
+                // Enable screenshot detection and clipboard image suggestions
+                MutableMethod r2G = method(ctx, "Lcom/tencent/wetype/plugin/hld/utils/r2;", "G");
+                insert(r2G, 0, "const/4 v0, 0x1\nreturn v0");
+                MutableMethod a3J1 = method(ctx, "Lcom/tencent/wetype/plugin/hld/utils/a3;", "J1");
+                insert(a3J1, 0, "const/4 v0, 0x1\nreturn v0");
+
+                // Key listener hooks
                 gate(method(ctx, keyListener, "P", "Ltj/h;"), "invoke-static {}, " + EXT + "->active()Z");
                 gate(method(ctx, keyListener, "R", "Ltj/h;", "Z"),
                     "invoke-static/range {p1 .. p1}, " + EXT + "->press(Ljava/lang/Object;)Z");
                 gate(method(ctx, keyListener, "O", "I", "Ljava/lang/Object;"),
                     "invoke-static/range {p1 .. p2}, " + EXT + "->function(ILjava/lang/Object;)Z");
+
+                // IME service lifecycle
                 insert(method(ctx, SERVICE, "onStartInput", "Landroid/view/inputmethod/EditorInfo;", "Z"), 0,
                     "invoke-static/range {p0 .. p1}, " + EXT + "->start(Landroid/inputmethodservice/InputMethodService;Landroid/view/inputmethod/EditorInfo;)V");
                 insert(method(ctx, SERVICE, "onFinishInput"), 0, "invoke-static {}, " + EXT + "->stop()V");
@@ -295,10 +311,11 @@ public final class VietTypePatches {
                 for (int i = view.getImplementation().getInstructions().size() - 1; i >= 0; i--) {
                     if (view.getImplementation().getInstructions().get(i).getOpcode() != Opcode.RETURN_OBJECT) continue;
                     int reg = ((OneRegisterInstruction) view.getImplementation().getInstructions().get(i)).getRegisterA();
-                    // onCreateInputView has a small register file, checked explicitly before 35c invoke.
                     if (view.getImplementation().getRegisterCount() > 16) throw new IllegalStateException("Input view registers changed");
                     insert(view, i, "invoke-static {p0, v" + reg + "}, " + EXT + "->wrap(Landroid/inputmethodservice/InputMethodService;Landroid/view/View;)Landroid/view/View;\nmove-result-object v" + reg);
                 }
+
+                // Translator and React Native strings
                 insert(method(ctx, "Lcom/tencent/tinker/loader/app/TinkerApplication;", "onCreate"), 0,
                     "invoke-static/range {p0 .. p0}, " + TRANSLATOR + "->init(Landroid/content/Context;)V");
                 insert(method(ctx, "Lcom/facebook/react/views/text/ReactRawTextShadowNode;", "setText", "Ljava/lang/String;"), 0,
@@ -309,6 +326,8 @@ public final class VietTypePatches {
                     "invoke-static/range {p1 .. p1}, " + TRANSLATOR + "->translate(Ljava/lang/String;)Ljava/lang/String;\nmove-result-object p1");
                 insert(method(ctx, "Lcom/facebook/react/views/textinput/ReactTextInputManager;", "setPlaceholder", "Lcom/facebook/react/views/textinput/ReactEditText;", "Ljava/lang/String;"), 0,
                     "invoke-static/range {p2 .. p2}, " + TRANSLATOR + "->translate(Ljava/lang/String;)Ljava/lang/String;\nmove-result-object p2");
+
+                // Enter icon logic
                 MutableMethod enter = method(ctx, "Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/n;", "o0", "Ljava/lang/String;", "I", "Z");
                 for (int i = enter.getImplementation().getInstructions().size() - 1; i >= 0; i--) {
                     com.android.tools.smali.dexlib2.iface.instruction.Instruction instruction = enter.getImplementation().getInstructions().get(i);
