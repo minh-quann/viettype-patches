@@ -365,6 +365,10 @@ public final class Vietnamese {
 
     private static List<String> suggestions(){
         if(raw.length()==0&&(previousWord.isEmpty()||!NativeSettings.get("a3","O1",true)))return new ArrayList<>();
+        if(raw.length()==0){
+            if("cách".equals(previousWord))return Arrays.asList("nào","đây","làm","dùng","khác","tốt");
+            return learnAllowed&&personal!=null?personal.predict(previousWord,5):new ArrayList<>();
+        }
         LinkedHashSet<String> ranked=new LinkedHashSet<>();
         if(raw.length()>0)ranked.add(rendered);
         if(learnAllowed&&personal!=null)ranked.addAll(personal.suggest(rendered,previousWord,7));
