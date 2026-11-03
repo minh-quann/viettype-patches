@@ -46,10 +46,24 @@ public final class ClipboardPanel {
  }
  static final android.util.LruCache<String,Bitmap> thumbnails=new android.util.LruCache<String,Bitmap>(8*1024*1024){protected int sizeOf(String key,Bitmap image){return image.getByteCount();}};
  static void thumbnail(ImageView view,String path){view.setTag(path);Bitmap cached=thumbnails.get(path);view.setImageBitmap(cached);if(cached!=null)return;ScreenshotStore.io.execute(()->{BitmapFactory.Options options=new BitmapFactory.Options();options.inJustDecodeBounds=true;BitmapFactory.decodeFile(path,options);options.inJustDecodeBounds=false;options.inSampleSize=1;while(options.outWidth/options.inSampleSize>512||options.outHeight/options.inSampleSize>512)options.inSampleSize*=2;Bitmap image=BitmapFactory.decodeFile(path,options);if(image!=null)thumbnails.put(path,image);main.post(()->{if(path.equals(view.getTag()))view.setImageBitmap(image);});});}
+ static final class SelectionMark extends android.graphics.drawable.Drawable {
+  final boolean checked;
+  final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+  SelectionMark(boolean checked){this.checked=checked;}
+  public void draw(Canvas canvas){
+   Rect bounds=getBounds();float x=bounds.exactCenterX(),y=bounds.exactCenterY(),r=Math.min(bounds.width(),bounds.height())*.46f;
+   paint.setColor(0xff23c891);paint.setStrokeWidth(r*.18f);paint.setStyle(checked?Paint.Style.FILL:Paint.Style.STROKE);
+   canvas.drawCircle(x,y,r*.88f,paint);
+   if(checked){paint.setColor(Color.WHITE);paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);Path tick=new Path();tick.moveTo(x-r*.43f,y);tick.lineTo(x-r*.12f,y+r*.30f);tick.lineTo(x+r*.46f,y-r*.32f);canvas.drawPath(tick,paint);}
+  }
+  public void setAlpha(int alpha){}
+  public void setColorFilter(ColorFilter filter){}
+  public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+ }
  static final class Adapter extends BaseAdapter {Binding binding;List<Entry> items=new ArrayList<>();Adapter(Binding b){binding=b;}public int getCount(){return items.size();}public Object getItem(int p){return items.get(p);}public long getItemId(int p){return p;}public View getView(int position,View reused,ViewGroup parent){Entry e=items.get(position);Context c=parent.getContext();LinearLayout row=new LinearLayout(c);row.setGravity(Gravity.CENTER_VERTICAL);int p=ClipboardExtras.dp(parent,12);row.setPadding(p,p,p,p);boolean dark=PopupSkin.dark(parent);android.graphics.drawable.GradientDrawable bg=ClipboardExtras.pill(dark?0x22444444:0x22777777);bg.setCornerRadius(ClipboardExtras.dp(parent,16));row.setBackground(bg);LinearLayout outer=new LinearLayout(c);outer.setPadding(0,0,0,ClipboardExtras.dp(parent,8));outer.addView(row,new LinearLayout.LayoutParams(-1,-2));
   if(e.image){ImageView image=new ImageView(c);image.setScaleType(ImageView.ScaleType.FIT_CENTER);int size=ClipboardExtras.dp(parent,76);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(size,size);ip.setMarginEnd(p);row.addView(image,ip);thumbnail(image,e.record.optString("path"));}
   LinearLayout labels=new LinearLayout(c);labels.setOrientation(1);TextView body=NativeSettings.text(c,e.image?"Ảnh chụp màn hình":e.record.optString("text"),15,PopupSkin.color(parent,"ime_key_text_color",0xffeeeeee));body.setMaxLines(4);body.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(body);TextView date=NativeSettings.text(c,android.text.format.DateFormat.format("dd/MM HH:mm",e.date()).toString(),11,PopupSkin.secondary(parent));date.setPadding(0,p/2,0,0);labels.addView(date);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));ImageButton pin=new ImageButton(c);pin.setImageDrawable(new ClipboardExtras.PinIcon(e.pinned()));pin.setPadding(p,p,p,p);pin.setBackgroundColor(0);pin.setContentDescription(e.pinned()?"Bỏ ghim":"Ghim");row.addView(pin,new LinearLayout.LayoutParams(ClipboardExtras.dp(parent,44),ClipboardExtras.dp(parent,44)));if(!binding.selected.isEmpty()){
-   pin.setImageResource(binding.selected.containsKey(e.id())?android.R.drawable.checkbox_on_background:android.R.drawable.checkbox_off_background);
+   pin.setImageDrawable(new SelectionMark(binding.selected.containsKey(e.id())));
    pin.setContentDescription(binding.selected.containsKey(e.id())?"Bỏ chọn":"Chọn");
   }
   pin.setOnClickListener(v->{if(binding.selected.isEmpty())pin(e);else select(binding,e);});
