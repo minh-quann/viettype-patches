@@ -357,10 +357,12 @@ public final class Vietnamese {
         if (cv == null || !reflectionInitDone) return;
 
         if (!active()) {closeNativeCandidates();return;}
-        List<String> words=suggestions();
-        if(words.isEmpty()){closeNativeCandidates();return;}
+        List<String> suggestions=suggestions();
+        if(suggestions.isEmpty()){closeNativeCandidates();return;}
+        final List<String> words=new ArrayList<>(suggestions.subList(0,Math.min(3,suggestions.size())));
+        final View view=cv;
         if(cv==displayedView&&words.equals(displayedWords)){CandidateToolbar.show(cv);return;}
-        showNativeCandidates(cv, words);
+        CandidateToolbar.transition(view,()->showNativeCandidates(view,words));
     }
 
     private static List<String> suggestions(){
@@ -402,7 +404,6 @@ public final class Vietnamese {
                 }else candidateMethodX.invoke(cv,list,0,true,false);
                 try{((View)ClipboardExtras.call(cv,"getStrikeContainerRl")).setVisibility(View.GONE);}catch(Exception ignored){}
                 CandidateToolbar.show(cv);
-                CandidateToolbar.transition(cv);
                 displayedView=cv;displayedWords=new ArrayList<>(words);
             }finally{publishing=false;}
         } catch (Throwable t) {

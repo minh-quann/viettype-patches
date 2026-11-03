@@ -6,6 +6,8 @@ import java.util.*;
 public final class CandidateToolbar {
  static final Map<View,State> states=new WeakHashMap<>();
  static final class State {
+  Runnable pending;
+  android.animation.ValueAnimator transition;
   View logo,scroll,image,close; ViewGroup parent; ViewGroup.LayoutParams params,imageParams,scrollParams;
   int index; View.OnLayoutChangeListener layout,closeLayout,imageLayout; int imageCx=-1;int start, imageLeft, imageTop, centerY=-1;
  }
@@ -71,25 +73,38 @@ public final class CandidateToolbar {
   for(int rule:new int[]{RelativeLayout.ALIGN_PARENT_TOP,RelativeLayout.ALIGN_PARENT_BOTTOM,RelativeLayout.ABOVE,RelativeLayout.BELOW,RelativeLayout.ALIGN_TOP,RelativeLayout.ALIGN_BOTTOM})p.removeRule(rule);
   p.removeRule(RelativeLayout.CENTER_VERTICAL);p.topMargin=top;p.bottomMargin=0;p.addRule(centerY<0?RelativeLayout.CENTER_VERTICAL:RelativeLayout.ALIGN_PARENT_TOP);scroll.setLayoutParams(p);
  }catch(Exception e){android.util.Log.e("VietType","Cannot center native candidates",e);}}
- public static void transition(View candidate){
-  State state=states.get(candidate);if(state==null)return;
-  View row=state.scroll;
-  if(row.getAlpha()<.99f)return;
+ public static void transition(View candidate,Runnable swap){
+  State state=states.get(candidate);
+  if(state==null){swap.run();return;}
+  state.pending=swap;
+  if(state.transition!=null)return;
   android.animation.ValueAnimator fade=android.animation.ValueAnimator.ofFloat(0f,1f);
-  fade.setDuration(130);
+  state.transition=fade;
+  fade.setDuration(160);
   fade.addUpdateListener(animation->{
+   if(states.get(candidate)!=state)return;
    float progress=(Float)animation.getAnimatedValue();
-   row.setAlpha(.72f+.28f*progress);
+   if(progress>=.4f&&state.pending!=null){
+    Runnable next=state.pending;state.pending=null;next.run();
+   }
+   float clarity=progress<.4f?1-progress/.4f:(progress-.4f)/.6f;
+   state.scroll.setAlpha(clarity);
    if(android.os.Build.VERSION.SDK_INT>=31){
-    float radius=ClipboardExtras.dp(row,2)*(1-progress);
-    row.setRenderEffect(radius>.1f?android.graphics.RenderEffect.createBlurEffect(radius,radius,android.graphics.Shader.TileMode.CLAMP):null);
+    float radius=ClipboardExtras.dp(state.scroll,2)*(1-clarity);
+    state.scroll.setRenderEffect(radius>.1f?android.graphics.RenderEffect.createBlurEffect(radius,radius,android.graphics.Shader.TileMode.CLAMP):null);
+   }
+  });
+  fade.addListener(new android.animation.AnimatorListenerAdapter(){
+   public void onAnimationEnd(android.animation.Animator animation){
+    state.transition=null;
+    if(states.get(candidate)==state&&state.pending!=null){Runnable next=state.pending;state.pending=null;next.run();}
    }
   });
   fade.start();
  }
  public static void clearHostPreedit(View candidate){for(String getter:new String[]{"getStrikeTv","getPendingInputSuffixTv"})try{Object text=ClipboardExtras.call(candidate,getter);if(text instanceof TextView)((TextView)text).setText("");}catch(Exception ignored){}try{((View)ClipboardExtras.call(candidate,"getStrikeContainerRl")).setVisibility(View.GONE);}catch(Exception ignored){}}
  public static void tint(View candidate){try{View image=(View)ClipboardExtras.call(candidate,"getLogoIv");image.setAlpha(1);if(image instanceof ImageView){((ImageView)image).setImageAlpha(255);((ImageView)image).setColorFilter(android.graphics.Color.WHITE,android.graphics.PorterDuff.Mode.SRC_IN);}}catch(Exception ignored){}}
- public static void hide(View candidate){State state=states.remove(candidate);if(state==null)return;try{
+ public static void hide(View candidate){State state=states.remove(candidate);if(state==null)return;if(state.transition!=null)state.transition.cancel();state.scroll.setAlpha(1);if(android.os.Build.VERSION.SDK_INT>=31)state.scroll.setRenderEffect(null);try{
   state.image.removeOnLayoutChangeListener(state.imageLayout);try{((View)ClipboardExtras.call(candidate,"getNormalContainerRl")).removeOnLayoutChangeListener(state.imageLayout);}catch(Exception ignored){}state.image.setTranslationX(0);
   if(state.close!=null){state.close.removeOnLayoutChangeListener(state.closeLayout);state.close.setTranslationX(0);state.close.setTranslationY(0);}
   state.scroll.removeOnLayoutChangeListener(state.layout);state.scroll.setLayoutParams(state.scrollParams);
