@@ -81,6 +81,7 @@ public final class VietTypePatches {
                     brandManifest(ctx.get("AndroidManifest.xml", true));
                     for (String bundle : Arrays.asList("feedback", "general", "setup", "platform"))
                         copy(ctx, "hermes/" + bundle + ".hbc", "assets/" + bundle + ".hbc");
+                    try(Reader localized=new InputStreamReader(resource("localized/index.json"),StandardCharsets.UTF_8)){List<String> paths=new Gson().fromJson(localized,new TypeToken<List<String>>(){}.getType());for(String path:paths)copy(ctx,"localized/"+path,path);}
                     translateModule(ctx.get("assets/npatch/modules/com.xposed.wetypehook.apk", true), map);
                     copy(ctx, "viettype/translations.json", "assets/viettype/translations.json");
                     copy(ctx, "viettype/vi-frequency.txt", "assets/viettype/vi-frequency.txt");
@@ -141,6 +142,16 @@ public final class VietTypePatches {
             p.setAttribute("android:name", perm);
             root.appendChild(p);
         }
+        Element clipboardActivity = document.createElement("activity");
+        clipboardActivity.setAttribute("android:name", "vn.honor.viettype.ClipboardPermissionActivity");
+        clipboardActivity.setAttribute("android:exported", "false");
+        clipboardActivity.setAttribute("android:label", "Ảnh chụp trong bảng tạm");
+        document.getElementsByTagName("application").item(0).appendChild(clipboardActivity);
+        Element queries = document.createElement("queries");
+        Element intent = document.createElement("intent");
+        Element action = document.createElement("action");
+        action.setAttribute("android:name", "android.speech.RecognitionService");
+        intent.appendChild(action); queries.appendChild(intent); root.appendChild(queries);
         TransformerFactory.newInstance().newTransformer().transform(new DOMSource(document), new StreamResult(file));
     }
 
@@ -181,6 +192,19 @@ public final class VietTypePatches {
     private static byte[] translateModuleDex(InputStream input, Map<String, String> map) throws IOException {
         DexBackedDexFile original = DexBackedDexFile.fromInputStream(Opcodes.getDefault(), new BufferedInputStream(input));
         DexRewriter rewriter = new DexRewriter(new RewriterModule() {
+            @Override public Rewriter<com.android.tools.smali.dexlib2.iface.Method> getMethodRewriter(Rewriters rewriters) {
+                return new MethodRewriter(rewriters) {
+                    @Override public com.android.tools.smali.dexlib2.iface.Method rewrite(com.android.tools.smali.dexlib2.iface.Method method) {
+                        com.android.tools.smali.dexlib2.iface.Method rewritten=super.rewrite(method);
+                        if(!method.getDefiningClass().equals("Lmiuiime/fe1;")||!method.getName().equals("<init>")||method.getParameterTypes().size()!=4)return rewritten;
+                        com.android.tools.smali.dexlib2.builder.MutableMethodImplementation body=new com.android.tools.smali.dexlib2.builder.MutableMethodImplementation(rewritten.getImplementation());
+                        int registers=body.getRegisterCount();
+                        body.addInstruction(0,new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n(Opcode.CONST_4,registers-2,0));
+                        body.addInstruction(1,new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n(Opcode.CONST_4,registers-1,0));
+                        return new com.android.tools.smali.dexlib2.immutable.ImmutableMethod(method.getDefiningClass(),method.getName(),method.getParameters(),method.getReturnType(),method.getAccessFlags(),method.getAnnotations(),method.getHiddenApiRestrictions(),body);
+                    }
+                };
+            }
             @Override public Rewriter<Instruction> getInstructionRewriter(Rewriters rewriters) {
                 return instruction -> {
                     if (instruction.getOpcode() != Opcode.CONST_STRING && instruction.getOpcode() != Opcode.CONST_STRING_JUMBO) return instruction;
@@ -222,9 +246,27 @@ public final class VietTypePatches {
             Object object;
             try (Reader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) { object = gson.fromJson(reader, Object.class); }
             translateObject(object, map);
+            if (file.getName().contains("Qwerty")) remapQwerty(object);
             polishKeyboard(object);
             try (Writer writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) { gson.toJson(object, writer); }
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object remapQwerty(Object value) {
+        if (value instanceof String) {
+            if (value.equals("dot")) return "buwin_emoji";
+            if (value.equals("emoji")) return "buwin_unused_emoji";
+            return value;
+        }
+        if (value instanceof List) {
+            List<Object> list = (List<Object>) value;
+            for (int i=0; i<list.size(); i++) list.set(i, remapQwerty(list.get(i)));
+        } else if (value instanceof Map) {
+            Map<String,Object> map = (Map<String,Object>) value;
+            for (String key : new ArrayList<>(map.keySet())) map.put(key, remapQwerty(map.get(key)));
+        }
+        return value;
     }
 
     @SuppressWarnings("unchecked")
@@ -232,11 +274,66 @@ public final class VietTypePatches {
         if (value instanceof List) { for (Object item : (List<?>) value) polishKeyboard(item); return; }
         if (!(value instanceof Map)) return;
         Map<String, Object> key = (Map<String, Object>) value;
+        Object labelValue = key.get("mainText");
+        if (labelValue instanceof List) {
+            List<?> labels = (List<?>) labelValue;
+            List<Number> sizes = new ArrayList<>();
+            Object sizeValue = key.get("mainTextSize");
+            List<?> widths = key.get("width") instanceof List ? (List<?>) key.get("width") : Collections.emptyList();
+            List<?> oldSizes = sizeValue instanceof List ? (List<?>) sizeValue : Collections.emptyList();
+            boolean translatedLabel = false;
+            for (int i = 0; i < labels.size(); i++) {
+                String label = String.valueOf(labels.get(i));
+                float base = i < oldSizes.size() && oldSizes.get(i) instanceof Number ? ((Number)oldSizes.get(i)).floatValue() : 48f;
+                if (label.length() > 1 && (label.indexOf(' ') >= 0 || !java.nio.charset.StandardCharsets.US_ASCII.newEncoder().canEncode(label))) {
+                    translatedLabel = true;
+                    float width = i < widths.size() && widths.get(i) instanceof Number ? ((Number)widths.get(i)).floatValue() : 130f;
+                    float available = Math.max(20f, width - 28f);
+                    base = Math.min(base * .85f, available / Math.max(1f, label.length() * .56f));
+                    base = Math.max(20f, base);
+                }
+                sizes.add(Math.round(base));
+            }
+            if (translatedLabel) key.put("mainTextSize", sizes);
+        }
         Object id = key.get("id");
         if (id instanceof List) {
             List<?> ids = (List<?>) id;
             int n = ids.size();
+            if (ids.contains("enSwitch") || ids.contains("chSwitch")) {
+                key.put("type", Collections.nCopies(n, 1));
+                key.put("drawerType", Collections.nCopies(n, "normalType"));
+                key.put("mainText", Collections.nCopies(n, "."));
+                key.put("floatText", Collections.nCopies(n, ""));
+                key.put("touchFunctionCode", Collections.nCopies(n, 0));
+                key.put("clickFunctionCode", Collections.nCopies(n, 0));
+                key.put("longClickable", Collections.nCopies(n, false));
+                key.put("mainTextSize", Collections.nCopies(n, 60));
+            }
+            if (ids.contains("buwin_emoji")) {
+                key.put("width", Collections.nCopies(n, 118));
+                key.put("type", Collections.nCopies(n, 2));
+                key.put("drawerType", Collections.nCopies(n, "imageType"));
+                key.put("mainText", Collections.nCopies(n, ""));
+                key.put("floatText", Collections.nCopies(n, ""));
+                key.put("imgSrc", Collections.nCopies(n, "@drawable/icon_keys_emoji"));
+                key.put("iconWidth", Collections.nCopies(n, 64));key.put("iconHeight", Collections.nCopies(n, 64));
+                key.put("touchFunctionCode", Collections.nCopies(n, 0));
+                key.put("clickFunctionCode", Collections.nCopies(n, 0));
+                key.put("longClickable", Collections.nCopies(n, false));
+                key.put("swipeable", Collections.nCopies(n, false));
+            }
+            if (ids.contains("buwin_unused_emoji")) {
+                key.put("touchFunctionCode", Collections.nCopies(n, 0));
+                key.put("clickFunctionCode", Collections.nCopies(n, 0));
+                key.put("longClickable", Collections.nCopies(n, false));
+                key.put("isVisible", Collections.nCopies(n, false));
+                key.put("width", Collections.nCopies(n, 0));
+                key.put("mergeWidth", Collections.nCopies(n, 0));
+            }
             if (ids.contains("enter")) {
+                Object formulas=key.get("alignFormula");if(formulas instanceof List){List<Object> adjusted=new ArrayList<>();for(Object formula:(List<?>)formulas)adjusted.add(String.valueOf(formula).replace("2*baseKeyWidth+2*lineGap","1.8*baseKeyWidth+2*lineGap"));key.put("alignFormula",adjusted);}
+
                 key.put("mainText", Collections.nCopies(n, ""));
                 key.put("drawerType", Collections.nCopies(n, "imageType"));
                 key.put("imgSrc", Collections.nCopies(n, "@drawable/icon_keys_return"));
@@ -261,6 +358,23 @@ public final class VietTypePatches {
         return m;
     }
 
+    private static void translateNativePhraseLabels(BytecodePatchContext ctx) {
+        Map<String,String> labels;
+        try(Reader reader=new InputStreamReader(resource("viettype/translations.json"),StandardCharsets.UTF_8)){
+            labels=new Gson().fromJson(reader,new TypeToken<Map<String,String>>(){}.getType());
+        }catch(IOException e){throw new IllegalStateException(e);}
+        List<String> classes=new ArrayList<>();ctx.classDefForEach(c->{if(c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/customphrase/")||c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/translatingwhilewriting/")||c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/sms/")||c.getType().equals("Lcom/tencent/wetype/plugin/hld/utils/n1;"))classes.add(c.getType());return Unit.INSTANCE;});
+        for(String type:classes)for(MutableMethod method:ctx.mutableClassDefBy(type).getMethods()){
+            if(method.getImplementation()==null)continue;
+            for(int i=method.getImplementation().getInstructions().size()-1;i>=0;i--){Instruction ins=method.getImplementation().getInstructions().get(i);
+                if(ins.getOpcode()!=Opcode.CONST_STRING&&ins.getOpcode()!=Opcode.CONST_STRING_JUMBO)continue;
+                String source=((StringReference)((ReferenceInstruction)ins).getReference()).getString(),value=labels.get(source);
+                if(value==null||value.equals(source)||source.chars().noneMatch(c->c>=0x3400&&c<=0x9fff))continue;
+                int reg=((OneRegisterInstruction)ins).getRegisterA();insert(method,i+1,"const-string v"+reg+", "+new Gson().toJson(value));
+            }
+        }
+    }
+
     private static void insert(MutableMethod method, int index, String code) {
         InstructionExtensions.INSTANCE.addInstructions(method, index, code);
     }
@@ -279,6 +393,60 @@ public final class VietTypePatches {
                 String keyListener = "Lcom/tencent/wetype/plugin/hld/key/d;";
                 String candidate = "Lcom/tencent/wetype/plugin/hld/candidate/ImeCandidateView;";
 
+                // A single Vietnamese producer owns both candidate update routes.
+                gate(method(ctx,candidate,"x","Ljava/util/ArrayList;","I","Z","Z"),"invoke-static/range {p0 .. p0}, " + EXT + "->onHostCandidates(Ljava/lang/Object;)Z");
+                gate(method(ctx,candidate,"f","Ljava/util/ArrayList;","Lcom/tencent/wetype/plugin/hld/candidate/t0;","Ljava/util/ArrayList;","Lcom/tencent/wetype/plugin/hld/candidate/r;"),"invoke-static/range {p0 .. p0}, " + EXT + "->onHostCandidates(Ljava/lang/Object;)Z");
+                gate(method(ctx,candidate,"h","Ljava/util/List;","Lcom/tencent/wetype/plugin/hld/candidate/t0;","Z","Lcom/tencent/wxhld/info/CloudTextRecommendPosition;"),"invoke-static/range {p0 .. p0}, " + EXT + "->onHostCandidates(Ljava/lang/Object;)Z");
+                gate(method(ctx,candidate,"p1","Ljava/lang/CharSequence;"),"invoke-static {}, " + EXT + "->active()Z");
+                gate(method(ctx,candidate,"q","[Lcom/tencent/wxhld/info/PendingInput;","Ljava/lang/CharSequence;","I","Z","Z"),"invoke-static {}, " + EXT + "->active()Z");
+                gate(method(ctx,candidate,"y0"),"invoke-static {}, " + EXT + "->onHostCandidateClear()Z");
+                MutableMethod spaceTouch=method(ctx,"Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/n;","onTouch","Landroid/view/View;","Landroid/view/MotionEvent;");
+                insert(spaceTouch,0,"invoke-static/range {p0 .. p2}, Lvn/honor/viettype/KeyGestures;->touch(Ljava/lang/Object;Landroid/view/View;Landroid/view/MotionEvent;)Z\nmove-result v0\nif-eqz v0, :buwin_normal_touch\nreturn v0\n:buwin_normal_touch\nnop");
+                insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/n;","draw","Landroid/graphics/Canvas;"),0,
+                    "invoke-static/range {p0 .. p0}, Lvn/honor/viettype/NativeKeys;->update(Ljava/lang/Object;)V");
+                MutableMethod keyboardLoaded=method(ctx,"Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/n;","M1","Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/bean/KeyboardData;");
+                for(int j=keyboardLoaded.getImplementation().getInstructions().size()-1;j>=0;j--)if(keyboardLoaded.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_VOID)
+                    insert(keyboardLoaded,j,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/NativeKeys;->reset(Ljava/lang/Object;)V");
+                insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/j;","r0","Landroid/content/Context;","Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/n;"),0,
+                    "invoke-static/range {p0 .. p0}, Lvn/honor/viettype/PopupSkin;->captureKey(Ljava/lang/Object;)V");
+                MutableMethod popupCorner=method(ctx,"Lcom/tencent/wetype/plugin/hld/floatview/f;","h");
+                for(int j=popupCorner.getImplementation().getInstructions().size()-1;j>=0;j--)if(popupCorner.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN){int reg=((OneRegisterInstruction)popupCorner.getImplementation().getInstructions().get(j)).getRegisterA();insert(popupCorner,j,"invoke-static/range {v"+reg+" .. v"+reg+"}, Lvn/honor/viettype/PopupSkin;->corner(F)F\nmove-result v"+reg);}
+                insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/floatview/o;","setConnectAnchor","Z"),0,
+                    "invoke-static/range {p0 .. p1}, Lvn/honor/viettype/PopupSkin;->connected(Ljava/lang/Object;Z)Z\nmove-result p1");
+                MutableMethod nativeHit=method(ctx,"Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/j;","o0","I","I");
+                insert(nativeHit,0,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/NativeKeys;->ownedEmoji(Ljava/lang/Object;)Z\nmove-result v0\nif-eqz v0, :buwin_native_hit\nconst/4 v0, 0x0\nreturn v0\n:buwin_native_hit\nnop");
+                MutableMethod settingsRoot=method(ctx,"Lcom/tencent/wetype/plugin/hld/reactnative/activity/c;","B0");
+                for(int j=settingsRoot.getImplementation().getInstructions().size()-1;j>=0;j--)if(settingsRoot.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_OBJECT){int reg=((OneRegisterInstruction)settingsRoot.getImplementation().getInstructions().get(j)).getRegisterA();insert(settingsRoot,j,"invoke-static {p0, v"+reg+"}, Lvn/honor/viettype/EmojiOptions;->settings(Landroid/app/Activity;Landroid/view/View;)Landroid/view/View;\nmove-result-object v"+reg+"\ninvoke-static {p0, v"+reg+"}, Lvn/honor/viettype/AutoCaps;->settings(Landroid/app/Activity;Landroid/view/View;)Landroid/view/View;\nmove-result-object v"+reg);}
+                MutableMethod emojiRow=method(ctx,"Lcom/tencent/wetype/plugin/hld/emoji/u;","d","Ldd/d;","I","Z");
+                insert(emojiRow,0,"invoke-static/range {p0 .. p3}, Lvn/honor/viettype/EmojiOptions;->prepare(Ljava/lang/Object;Ljava/lang/Object;IZ)Z\nmove-result p3");
+                for(int j=emojiRow.getImplementation().getInstructions().size()-1;j>=0;j--)if(emojiRow.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_VOID)
+                    insert(emojiRow,j,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/EmojiOptions;->bound(Ljava/lang/Object;)V");
+                MutableMethod translationAttach=method(ctx,"Lcom/tencent/wetype/plugin/hld/translatingwhilewriting/k;","onAttachedToWindow");
+                for(int j=translationAttach.getImplementation().getInstructions().size()-1;j>=0;j--)if(translationAttach.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_VOID)insert(translationAttach,j,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/WorldTranslation;->bind(Ljava/lang/Object;)V");
+                insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/translatingwhilewriting/k;","u0","Ljava/lang/String;"),0,"invoke-static/range {p1 .. p1}, Lvn/honor/viettype/WorldTranslation;->header(Ljava/lang/String;)Ljava/lang/String;\nmove-result-object p1");
+                MutableMethod translatedHeader=method(ctx,"Lcom/tencent/wetype/plugin/hld/translatingwhilewriting/k;","u0","Ljava/lang/String;");
+                for(int j=translatedHeader.getImplementation().getInstructions().size()-1;j>=0;j--)if(translatedHeader.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_VOID)insert(translatedHeader,j,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/WorldTranslation;->label(Ljava/lang/Object;)V");
+                gate(method(ctx,"Lcom/tencent/wetype/plugin/hld/translatingwhilewriting/k$m;","a","Lcom/tencent/wetype/plugin/hld/translatingwhilewriting/m;"),"invoke-static/range {p1 .. p1}, Lvn/honor/viettype/WorldTranslation;->select(Ljava/lang/Object;)Z");
+                MutableMethod guide=method(ctx,"Lrd/i;","k0","I","I","Ljava/util/Map;");
+                for(int j=guide.getImplementation().getInstructions().size()-1;j>=0;j--)if(guide.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_OBJECT){int reg=((OneRegisterInstruction)guide.getImplementation().getInstructions().get(j)).getRegisterA();insert(guide,j,"invoke-static {p1, v"+reg+"}, Lvn/honor/viettype/NativePanels;->guide(ILandroid/view/View;)V");}
+                gate(method(ctx,"Lcom/tencent/wetype/plugin/hld/candidate/selfdraw/selfview/i;","J","Landroid/content/Context;","Landroid/graphics/Canvas;","Landroid/graphics/Rect;"),"invoke-static/range {p0 .. p3}, Lvn/honor/viettype/CandidateToolbar;->drawText(Ljava/lang/Object;Landroid/content/Context;Landroid/graphics/Canvas;Landroid/graphics/Rect;)Z");
+                translateNativePhraseLabels(ctx);
+                MutableMethod phraseLayout=method(ctx,"Lcom/tencent/wetype/plugin/hld/customphrase/ImeCustomPhraseEditView;","s");
+                for(int j=phraseLayout.getImplementation().getInstructions().size()-1;j>=0;j--)if(phraseLayout.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_VOID)
+                    insert(phraseLayout,j,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/NativePanels;->phrase(Ljava/lang/Object;)V");
+                // These tiles are swapped outside the original IME root observer.
+                MutableClass tiles=ctx.mutableClassDefBy("Lcom/tencent/wetype/plugin/hld/view/settingkeyboard/S10SettingItemView;");
+                for(MutableMethod tile:tiles.getMethods())if(tile.getImplementation()!=null&&Arrays.asList("<init>","K","J","setText").contains(tile.getName())){
+                    for(int j=tile.getImplementation().getInstructions().size()-1;j>=0;j--)if(tile.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_VOID)
+                        insert(tile,j,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/ToolGrid;->fit(Landroid/view/View;)V");
+                }
+
+                for(String model:Arrays.asList("k","m")){
+                    MutableMethod bind=method(ctx,"Lcom/tencent/wetype/plugin/hld/view/settingkeyboard/"+model+";","a");
+                    for(int j=bind.getImplementation().getInstructions().size()-1;j>=0;j--)if(bind.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_VOID)
+                        insert(bind,j,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/ToolGrid;->fitModel(Ljava/lang/Object;)V");
+                }
+
                 // Hook native candidate selection to commit Vietnamese word and close candidate bar
                 gate(method(ctx, candidate, "a", "Lcom/tencent/wetype/plugin/hld/candidate/b;", "I", "J", "J"),
                     "invoke-static/range {p1 .. p1}, " + EXT + "->onCandidateClicked(Ljava/lang/Object;)Z");
@@ -289,6 +457,7 @@ public final class VietTypePatches {
                 MutableMethod a3J1 = method(ctx, "Lcom/tencent/wetype/plugin/hld/utils/a3;", "J1");
                 insert(a3J1, 0, "const/4 v0, 0x1\nreturn v0");
 
+                gate(method(ctx,"Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/n;","g2","Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/j;"),"invoke-static/range {p1 .. p1}, Lvn/honor/viettype/Vietnamese;->doubleSpace(Ljava/lang/Object;)Z");
                 // Key listener hooks
                 gate(method(ctx, keyListener, "P", "Ltj/h;"), "invoke-static {}, " + EXT + "->active()Z");
                 gate(method(ctx, keyListener, "R", "Ltj/h;", "Z"),
@@ -314,6 +483,101 @@ public final class VietTypePatches {
                     if (view.getImplementation().getRegisterCount() > 16) throw new IllegalStateException("Input view registers changed");
                     insert(view, i, "invoke-static {p0, v" + reg + "}, " + EXT + "->wrap(Landroid/inputmethodservice/InputMethodService;Landroid/view/View;)Landroid/view/View;\nmove-result-object v" + reg);
                 }
+
+                // Skip the first-run Chinese layout picker and initialize QWERTY.
+                insert(method(ctx, "Lcom/tencent/wetype/plugin/hld/ui/HldChooseKeyboardUI$a;", "a"), 0,
+                    "invoke-static {}, Lvn/honor/viettype/DefaultLayout;->ready()Z\nmove-result v0\nreturn v0");
+                MutableMethod chooseLayout = method(ctx, "Lcom/tencent/wetype/plugin/hld/ui/HldChooseKeyboardUI;", "onCreate", "Landroid/os/Bundle;");
+                boolean setupHooked = false;
+                for (int i=0;i<chooseLayout.getImplementation().getInstructions().size();i++) {
+                    Instruction instruction=chooseLayout.getImplementation().getInstructions().get(i);
+                    if (instruction.getOpcode()==Opcode.INVOKE_SUPER || instruction.getOpcode()==Opcode.INVOKE_SUPER_RANGE) {
+                        insert(chooseLayout,i+1,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/DefaultLayout;->finishSetup(Landroid/app/Activity;)V\nreturn-void");
+                        setupHooked=true;break;
+                    }
+                }
+                if(!setupHooked)throw new IllegalStateException("Layout setup lifecycle changed");
+
+                // The host otherwise reuses app_bundles/buildin_<same host version>
+                // across updates. Give this bundle generation its own cache key.
+                insert(method(ctx, "Lcom/tencent/wetype/plugin/hld/reactnative/bundle/h;", "v"), 0,
+                    "const-string v0, \"buildin_buwin_3_3_0_024\"\nreturn-object v0");
+
+                insert(method(ctx, "Lcom/facebook/react/uimanager/k;", "setFlexDirection", "Ljava/lang/String;"), 0,
+                    "invoke-static/range {p0 .. p1}, Lvn/honor/viettype/AdaptiveUi;->direction(Ljava/lang/Object;Ljava/lang/String;)V");
+
+                // Keep Android text views and Yoga text measurement consistent.
+                insert(method(ctx, "Lcom/facebook/react/views/text/ReactBaseTextShadowNode;", "setNumberOfLines", "I"), 0,
+                    "const/4 p1, 0x0");
+                insert(method(ctx, "Lcom/facebook/react/views/text/ReactTextView;", "setNumberOfLines", "I"), 0,
+                    "const/4 p1, 0x0");
+
+                // Keep the original navigation and scroll container, replace Chinese word segmentation with full text.
+                gate(method(ctx,"Lcom/tencent/wetype/plugin/hld/keyboard/S34ClipboardBombKeyboard;","F0"),"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/ClipboardPreview;->render(Ljava/lang/Object;)Z");
+                for(String sizeMethod:Arrays.asList("n","u")){
+                    MutableMethod size=method(ctx,"Lcom/tencent/wetype/plugin/hld/utils/k2;",sizeMethod,"I","I");
+                    insert(size,0,"invoke-static {}, Lvn/honor/viettype/ClipboardPreview;->candidateSize()F\nmove-result v0\nreturn v0");
+                }
+                // Explicit pinning and screenshot controls in the native clipboard.
+                MutableMethod clipboardToolbar = method(ctx, "Lcom/tencent/wetype/plugin/hld/keyboard/S15CustomPhraseAndClipboardKeyboard;", "b0");
+                for (int i=clipboardToolbar.getImplementation().getInstructions().size()-1;i>=0;i--)
+                    if (clipboardToolbar.getImplementation().getInstructions().get(i).getOpcode()==Opcode.RETURN_VOID)
+                        insert(clipboardToolbar,i,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/ClipboardExtras;->toolbar(Ljava/lang/Object;)V");
+                MutableMethod bindClipboard = method(ctx, "Lcom/tencent/wetype/plugin/hld/clipboard/y;", "i", "Lcom/tencent/wetype/plugin/hld/clipboard/b0;", "I", "I", "F", "I", "Z", "Z", "Lcom/tencent/wetype/plugin/hld/clipboard/r$a;");
+                for (int i=bindClipboard.getImplementation().getInstructions().size()-1;i>=0;i--)
+                    if (bindClipboard.getImplementation().getInstructions().get(i).getOpcode()==Opcode.RETURN_VOID)
+                        insert(bindClipboard,i,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/ClipboardExtras;->bind(Ljava/lang/Object;)V");
+                MutableMethod hold = method(ctx,"Lcom/tencent/wetype/plugin/hld/clipboard/y;","onLongClick","Landroid/view/View;");
+                insert(hold,0,"invoke-static/range {p0 .. p1}, Lvn/honor/viettype/ClipboardExtras;->longPress(Ljava/lang/Object;Landroid/view/View;)Z\nmove-result v0\nif-eqz v0, :buwin_original_hold\nreturn v0\n:buwin_original_hold\nnop");
+                for (String query : Arrays.asList("m","j","o","d")) {
+                    MutableMethod expire = query.equals("d") ? method(ctx,"Lcom/tencent/wetype/plugin/hld/dao/b;",query) : method(ctx,"Lcom/tencent/wetype/plugin/hld/dao/b;",query,"J");
+                    for (int i=expire.getImplementation().getInstructions().size()-1;i>=0;i--) {
+                        if (expire.getImplementation().getInstructions().get(i).getOpcode()!=Opcode.RETURN_OBJECT)continue;
+                        int reg=((OneRegisterInstruction)expire.getImplementation().getInstructions().get(i)).getRegisterA();
+                        insert(expire,i,"invoke-static/range {v"+reg+" .. v"+reg+"}, Lvn/honor/viettype/ClipboardExtras;->protectPinned(Ljava/lang/Object;)Ljava/lang/Object;\nmove-result-object v"+reg+"\ncheck-cast v"+reg+", Ljava/util/List;");
+                    }
+                }
+                for (String query : Arrays.asList("k","l","p")) {
+                    MutableMethod list = method(ctx,"Lcom/tencent/wetype/plugin/hld/dao/b;",query);
+                    for (int i=list.getImplementation().getInstructions().size()-1;i>=0;i--) {
+                        Instruction instruction=list.getImplementation().getInstructions().get(i);
+                        if (!(instruction instanceof ReferenceInstruction) || !(((ReferenceInstruction)instruction).getReference() instanceof StringReference))continue;
+                        String sql=((StringReference)((ReferenceInstruction)instruction).getReference()).getString();
+                        if (!sql.startsWith("SELECT * FROM clipboard_record") || !sql.contains("order by createTime Desc"))continue;
+                        String sorted=sql.replace("order by createTime Desc","order by CASE WHEN expireTimestamp=9223372036854775807 THEN 0 ELSE 1 END, createTime Desc");
+                        int reg=((OneRegisterInstruction)instruction).getRegisterA();
+                        insert(list,i+1,"const-string v"+reg+", \""+sorted+"\"");
+                    }
+                }
+
+                // Fit translated text before Yoga measures the cards.
+                insert(method(ctx, "Lcom/facebook/react/views/text/ReactBaseTextShadowNode;", "setFontSize", "F"), 0,
+                    "invoke-static/range {p1 .. p1}, Lvn/honor/viettype/AdaptiveUi;->font(F)F\nmove-result p1");
+                insert(method(ctx, "Lcom/facebook/react/views/text/ReactRawTextShadowNode;", "setText", "Ljava/lang/String;"), 0,
+                    "invoke-static/range {p0 .. p1}, Lvn/honor/viettype/AdaptiveUi;->mark(Ljava/lang/Object;Ljava/lang/String;)V");
+                insert(method(ctx, "Lcom/facebook/react/uimanager/f0;", "W", "F", "F"), 0,
+                    "invoke-static/range {p0 .. p0}, Lvn/honor/viettype/AdaptiveUi;->layout(Ljava/lang/Object;)V");
+
+                MutableMethod languageLabel = method(ctx, "Lcom/tencent/wetype/plugin/hld/translatingwhilewriting/m;", "b");
+                for (int i = languageLabel.getImplementation().getInstructions().size() - 1; i >= 0; i--) {
+                    if (languageLabel.getImplementation().getInstructions().get(i).getOpcode() != Opcode.RETURN_OBJECT) continue;
+                    int reg = ((OneRegisterInstruction) languageLabel.getImplementation().getInstructions().get(i)).getRegisterA();
+                    insert(languageLabel, i, "invoke-static/range {v" + reg + " .. v" + reg + "}, " + TRANSLATOR + "->translate(Ljava/lang/String;)Ljava/lang/String;\nmove-result-object v" + reg);
+                }
+
+                // Use the Vietnamese language already present in the host protocol.
+                MutableMethod languages = method(ctx, "Lcom/tencent/wetype/plugin/hld/translatingwhilewriting/q;", "g0");
+                for (int i = languages.getImplementation().getInstructions().size() - 1; i >= 0; i--) {
+                    if (languages.getImplementation().getInstructions().get(i).getOpcode() != Opcode.RETURN_OBJECT) continue;
+                    int reg = ((OneRegisterInstruction) languages.getImplementation().getInstructions().get(i)).getRegisterA();
+                    insert(languages, i, "invoke-static/range {v" + reg + " .. v" + reg + "}, Lvn/honor/viettype/VietnameseFeatures;->languages(Ljava/lang/Object;)Ljava/lang/Object;\nmove-result-object v" + reg + "\ncheck-cast v" + reg + ", Ljava/util/List;");
+                }
+                insert(method(ctx, "Lcom/tencent/wetype/plugin/hld/model/h1;", "M3", "Lcom/tencent/wxhld/info/CloudGeneralSearchParam;", "Lbo/l;"), 0,
+                    "invoke-static/range {p1 .. p1}, Lvn/honor/viettype/VietnameseFeatures;->translationRequest(Ljava/lang/Object;)V");
+
+                // Every microphone entrance funnels through this host method.
+                gate(method(ctx, "Lcom/tencent/wetype/plugin/hld/voice/i;", "D2", "Landroid/content/Context;", "Lpm/hb;", "Z", "Z", "Lbo/l;"),
+                    "invoke-static/range {p1 .. p1}, Lvn/honor/viettype/VietnameseVoice;->start(Landroid/content/Context;)Z");
 
                 // Translator and React Native strings
                 insert(method(ctx, "Lcom/tencent/tinker/loader/app/TinkerApplication;", "onCreate"), 0,

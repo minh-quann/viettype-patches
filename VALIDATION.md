@@ -1,3 +1,149 @@
+# Cập nhật 0.2.4 — 03/11/2026
+
+- Bao gồm bản sửa ô nhập trống không tự hiện từ đã học, Enter thu nhỏ nhẹ, emoji tăng chiều rộng và giữ dấu chấm để chọn dấu câu.
+- Mở đủ 38 lựa chọn ngôn ngữ mà giao thức native định nghĩa, giữ nguyên mã ngôn ngữ của dịch vụ gốc. Chọn nguồn/đích ngay trong phần mở rộng native của bàn phím, không có popup; có tự nhận diện nguồn và lưu lựa chọn. Giữ dịch vụ dịch gốc; không tuyên bố hỗ trợ các ngôn ngữ ngoài giao thức hoặc đã kiểm chứng tất cả cặp dịch trực tuyến.
+- Dùng công tắc tự viết hoa có sẵn cho đầu câu, bổ sung tùy chọn Viết hoa sau dấu chấm trong Hỗ trợ nhập liệu. Giữ lựa chọn Shift/Caps Lock thủ công. Đúp cách dùng dấu chấm ASCII và một khoảng trắng.
+- Giữ icon chức năng bằng cỡ gốc khi có gợi ý, chữ căn giữa theo font metrics, giảm chiều cao thanh 4dp khi hiển thị gợi ý.
+- Việt hóa cả hai popup Backspace (vuốt lên xóa tất cả/vuốt xuống hoàn tác), panel dịch và hộp hướng dẫn quyền SMS. Thay các nét chữ Trung đã tìm thấy trong 13 hoạt ảnh vector bằng ví dụ tiếng Việt, thay 6 ảnh hướng dẫn bảng tạm bằng hình minh họa Việt hóa.
+- Bộ chọn dịch dùng danh sách/hiệu ứng mở rộng native gốc; các hộp thoại còn lại dùng theme DeviceDefault DayNight của hệ thống, không ép theme Material xám cũ.
+- Kiểm chứng: Morphe --validate đạt; 63 kiểm thử đạt; 19 tài nguyên hình/hoạt ảnh đóng gói đúng; 23.546 thân hàm Hermes giữ nguyên.
+- Đã chụp màn hình HONOR để rà giao diện. Chỉ cài APK kiểm tra trên giả lập; không cài hoặc xóa dữ liệu máy thật. Bản MPP cần được áp dụng/cài lại để thay giao diện hiện có trên điện thoại.
+
+SHA-256: `75aea1fa6c77ad9dc52609e39aff75ae0e89e383b43c11a717e1787ab9b68de0`.
+
+# Cập nhật 0.2.2 — 03/11/2026
+
+- Mũi tên trên gợi ý bảng tạm mở nguyên văn nội dung có thể cuộn, giữ dấu câu/xuống dòng/khoảng trắng; bỏ hiển thị các ô chữ tách rời và tiêu đề tiếng Trung. Giữ điều hướng gốc của bàn phím.
+- Chữ gợi ý và xem trước nội dung dùng 16sp, quy đổi theo cỡ chữ hệ thống Android; các nhãn TextView khác tiếp tục dùng sp.
+- Icon chức năng bên trái khi có gợi ý đổi sang trắng, bỏ độ mờ của chính icon, giữ nguyên thao tác và hình học của nút.
+- Kiểm tra Morphe --validate và 23.546 thân hàm Hermes đạt. Kiểm thử nội dung tiếng Việt giữ nguyên, quy đổi font và thao tác nút chức năng đạt; kiểm tra giao diện thực tế trên giả lập. Không cài hoặc xóa dữ liệu trên điện thoại HONOR.
+
+SHA-256: `f571a276f460690eb8cb996a7d822791c6b315487dff7a79cf412ade4f0effef`.
+
+# Cập nhật 0.2.1 — 03/11/2026
+
+- Nền tròn 44dp chỉ bao quanh icon 30dp; chữ nằm riêng bên dưới vòng tròn. Bỏ nền bao cả ô. Giữ màu nền, icon và thao tác native; bỏ padding icon.
+- Bao gồm các sửa lỗi của bản trước. Morphe --validate đạt; 23.546 thân hàm Hermes và bảng dữ liệu giữ nguyên.
+- Đã xem ảnh thực tế trên giả lập. Không cài hoặc xóa dữ liệu trên điện thoại HONOR.
+
+SHA-256: `a900513bfcaef47d7fb31bea5fe1a936793ce44b5af1cf2965d6f50ba40803ba`.
+
+# Cập nhật 0.2.0 — 03/11/2026
+
+- Đổi nền các ô chức năng sang hình tròn, giữ drawable/màu gốc và chữ không bị clip. Tăng icon trong ô chức năng từ 24dp lên 30dp, bỏ padding bên trong ImageView, hiển thị FIT_CENTER và giảm khoảng trống phía trên. Giữ nguyên drawable và thao tác gốc; nhãn tiếng Việt vẫn tối đa hai dòng.
+- Bao gồm toàn bộ sửa lỗi 0.1.8, không có menu cài đặt riêng khi giữ phím emoji.
+- Morphe --validate đạt; kiểm tra 23.546 thân hàm Hermes và bảng dữ liệu giữ nguyên. Không cài hoặc xóa dữ liệu trên điện thoại HONOR.
+
+# Cập nhật 0.2.0 — 02/11/2026
+
+- Bỏ menu cài đặt khi giữ phím emoji. Tùy chọn Dùng emoji hệ thống nằm trong trang Biểu cảm của cài đặt bàn phím; mặc định bật.
+- Tách phím emoji khỏi vùng nhận chạm native, xóa trạng thái nhấn native; bộ nhận chạm riêng kiểm tra vị trí, đa điểm và chạm ngay sau gõ để tránh kích hoạt nhầm khi gõ nhanh.
+- Nhãn phím đổi hoa/thường theo Shift/Caps Lock thực tế. Telex nhận dấu và biến đổi chữ theo thứ tự tự do hơn; đủ các biến thể dấu tiếng Việt khi giữ phím.
+- Popup dùng màu nền gốc, bo góc và mũi trỏ về phím. Căn giữa các icon thao tác bảng tạm bằng drawable thống nhất.
+- Dịch tiêu đề và gợi ý nhập trong màn hình thêm/sửa nội dung gửi nhanh. Di con trỏ bằng InputConnection có giới hạn biên, bỏ đường DPAD gây mất con trỏ.
+- Ghi đè hai đường dẫn MPP cũ bằng nội dung 0.2.0.
+
+Kiểm chứng: Morphe --validate đạt; 48 kiểm thử đạt; CoreTests 77 xác nhận đạt; 23.546 thân hàm Hermes và bảng literal/exception giữ nguyên. Một số giao diện đã kiểm tra trên giả lập trong quá trình sửa; chưa xem lại giao diện bản cuối sau khi bỏ menu do giả lập đã tắt. Không cài hoặc xóa dữ liệu trên điện thoại HONOR.
+
+SHA-256: `9fc258dd5d3fc95678780c40c9d12e70dfbe693a844e7de860ebd8caf8758117`.
+
+# Cập nhật 0.1.9 — 03/11/2026
+
+- Tăng icon trong ô chức năng từ 24dp lên 30dp, bỏ padding bên trong ImageView, hiển thị FIT_CENTER và giảm khoảng trống phía trên. Giữ nguyên drawable, hình dạng ô và thao tác gốc; nhãn tiếng Việt vẫn tối đa hai dòng.
+- Bao gồm toàn bộ sửa lỗi 0.1.8, không có menu cài đặt riêng khi giữ phím emoji.
+- Morphe --validate đạt; kiểm tra 23.546 thân hàm Hermes và bảng dữ liệu giữ nguyên. Không cài hoặc xóa dữ liệu trên điện thoại HONOR.
+
+# Cập nhật 0.1.9 — 02/11/2026
+
+- Bỏ menu cài đặt khi giữ phím emoji. Tùy chọn Dùng emoji hệ thống nằm trong trang Biểu cảm của cài đặt bàn phím; mặc định bật.
+- Tách phím emoji khỏi vùng nhận chạm native, xóa trạng thái nhấn native; bộ nhận chạm riêng kiểm tra vị trí, đa điểm và chạm ngay sau gõ để tránh kích hoạt nhầm khi gõ nhanh.
+- Nhãn phím đổi hoa/thường theo Shift/Caps Lock thực tế. Telex nhận dấu và biến đổi chữ theo thứ tự tự do hơn; đủ các biến thể dấu tiếng Việt khi giữ phím.
+- Popup dùng màu nền gốc, bo góc và mũi trỏ về phím. Căn giữa các icon thao tác bảng tạm bằng drawable thống nhất.
+- Dịch tiêu đề và gợi ý nhập trong màn hình thêm/sửa nội dung gửi nhanh. Di con trỏ bằng InputConnection có giới hạn biên, bỏ đường DPAD gây mất con trỏ.
+- Ghi đè hai đường dẫn MPP cũ bằng nội dung 0.1.9.
+
+Kiểm chứng: Morphe --validate đạt; 48 kiểm thử đạt; CoreTests 77 xác nhận đạt; 23.546 thân hàm Hermes và bảng literal/exception giữ nguyên. Một số giao diện đã kiểm tra trên giả lập trong quá trình sửa; chưa xem lại giao diện bản cuối sau khi bỏ menu do giả lập đã tắt. Không cài hoặc xóa dữ liệu trên điện thoại HONOR.
+
+SHA-256: `6a41bcd4b684c3345b5e396093a38cfe9b8fb236854fe5bd3782ef720d40694b`.
+
+# Cập nhật 0.1.8 — 02/11/2026
+
+- Bỏ menu cài đặt khi giữ phím emoji. Tùy chọn Dùng emoji hệ thống nằm trong trang Biểu cảm của cài đặt bàn phím; mặc định bật.
+- Tách phím emoji khỏi vùng nhận chạm native, xóa trạng thái nhấn native; bộ nhận chạm riêng kiểm tra vị trí, đa điểm và chạm ngay sau gõ để tránh kích hoạt nhầm khi gõ nhanh.
+- Nhãn phím đổi hoa/thường theo Shift/Caps Lock thực tế. Telex nhận dấu và biến đổi chữ theo thứ tự tự do hơn; đủ các biến thể dấu tiếng Việt khi giữ phím.
+- Popup dùng màu nền gốc, bo góc và mũi trỏ về phím. Căn giữa các icon thao tác bảng tạm bằng drawable thống nhất.
+- Dịch tiêu đề và gợi ý nhập trong màn hình thêm/sửa nội dung gửi nhanh. Di con trỏ bằng InputConnection có giới hạn biên, bỏ đường DPAD gây mất con trỏ.
+- Ghi đè hai đường dẫn MPP cũ bằng nội dung 0.1.8.
+
+Kiểm chứng: Morphe --validate đạt; 48 kiểm thử đạt; CoreTests 77 xác nhận đạt; 23.546 thân hàm Hermes và bảng literal/exception giữ nguyên. Một số giao diện đã kiểm tra trên giả lập trong quá trình sửa; chưa xem lại giao diện bản cuối sau khi bỏ menu do giả lập đã tắt. Không cài hoặc xóa dữ liệu trên điện thoại HONOR.
+
+SHA-256: `ea38961ef10ad2d3390fcc265111073669becd6d73d14b5edc71a44b1c02faf2`.
+
+# Cập nhật 0.1.7 — 02/11/2026
+
+- Thay nguồn Pinyin/cloud bằng gợi ý tiếng Việt ngay trên hàng native gốc. Giữ nút chức năng gốc bên trái, căn giữa nội dung với hai nút đầu/cuối; trả bố cục gốc khi đóng gợi ý.
+- Dùng một nguồn cập nhật, gộp refresh và bỏ cập nhật trùng để giảm chớp hàng gợi ý. Bật lại VI một lần cho dữ liệu cũ từng tắt VI nhưng đã bỏ nút Trung/Anh.
+- Lưu tần suất từ đã gõ/chọn và liên kết từ kế tiếp vào tệp riêng trong ứng dụng; giữ qua khởi động lại. Không học ở ô mật khẩu/email/URL và ô yêu cầu không học cá nhân.
+- Bỏ mic ở phím cách. Chạm để cách; giữ 450ms rồi kéo để di chuyển con trỏ. Giọng nói vẫn ở thanh công cụ.
+- Dùng nền kính hiện có dưới phần điều hướng, bỏ bo hai góc dưới; thanh điều hướng trong suốt và bỏ lớp nền phủ của framework.
+- Sửa cả model ô công cụ chính k/m và S10SettingItemView: giữ icon/click gốc, nhãn 11–12sp, tối đa hai dòng và khoảng trống đủ dưới chữ; rút ngắn nhãn dài, mô tả trợ năng giữ tên đầy đủ.
+- MPP cũ buwin-keyboard-0.1.2.mpp và viettype-0.1.0.mpp được đè bằng nội dung 0.1.7.
+
+Kiểm chứng: Morphe --validate đạt; 27 kiểm thử đạt; 36 bố cục/901 mảng font đọc đúng kiểu int[]; 23.546 thân hàm Hermes và bảng literal/exception giữ nguyên. Giả lập đã thử chọn từ, mở menu khi có gợi ý, giữ/kéo phím cách và nhập ở vị trí mới, từ đã học còn sau khi khởi động lại; đã xem ảnh trang công cụ có nhãn dài. Không cài APK hay xóa dữ liệu trên điện thoại HONOR. Blur thực tế phụ thuộc khả năng renderer của thiết bị; chưa kiểm tra bản này trên HONOR.
+
+SHA-256: `44e2dbba41123d2e1f83f51c2384a97443bc76c9cccecbb51711d5702526d0ed`.
+
+# Cập nhật 0.1.6 — 02/11/2026
+
+- Cài mới tự chọn QWERTY (host ChineseQwerty=1, dùng lớp gõ tiếng Việt đã có), đánh dấu xong bước chọn bố cục và không mở danh sách Pinyin/T9/viết tay.
+- Nếu đường dẫn cũ mở HldChooseKeyboardUI trực tiếp, tự áp QWERTY và chuyển sang cài đặt chính ngay sau Activity.onCreate của lớp cha.
+- Không ép lại bố cục người dùng đã đổi trong cài đặt ở các lần mở sau.
+- Đã đè hai MPP alias cũ buwin-keyboard-0.1.2.mpp và viettype-0.1.0.mpp, nội dung/manifest 0.1.6.
+
+Kiểm tra: Morphe --validate đạt; toàn bộ 18 kiểm thử đạt, gồm cài mới mặc định QWERTY, truy cập màn cũ và giữ bố cục người dùng đổi về sau. Chưa chạy thử cài sạch trên điện thoại; không cài APK hay xóa dữ liệu điện thoại.
+
+SHA-256: `695b66028c7c14cb27d5095e17fe1ea44f446e4563aba7bb809c6d251587d7d4`.
+
+# Cập nhật 0.1.5 — 02/11/2026
+
+Đã đè nội dung 0.1.5 lên hai đường dẫn MPP cũ đang dùng trong Morphe: `dist/buwin-keyboard-0.1.2.mpp` và `dist/viettype-0.1.0.mpp`.
+
+- Hàng QWERTY: phím dấu chấm thay Trung/Anh; emoji bên trái phím cách. Giữ ID nội bộ enSwitch/chSwitch làm mốc tính hình học để phím cách không bị co về 1 ô. Đã xác nhận phím cách rộng và nhập được khoảng trắng, dấu chấm trên giả lập.
+- Bảng tạm: nút thêm Gửi nhanh, chọn từ, xóa và ghim chỉ dùng icon, vùng chạm 44dp. Tab bo tròn cả nền và vùng đang chọn, đủ rộng để hiện hai nhãn tiếng Việt. Nhấn icon ghim hoặc nhấn giữ nội dung để ghim/bỏ ghim. Mục ghim được ưu tiên đầu danh sách và được bảo vệ khỏi dọn tự động.
+- Nút ⋯ của bảng tạm có mục ảnh chụp, mục đã ghim và bật tự lưu ảnh. Tự lưu yêu cầu người dùng bật và cấp quyền ảnh; ảnh mới được sao chép cục bộ, chống trùng, giữ 50 ảnh chưa ghim. Nhấn giữ ảnh để ghim/xóa; chạm để dán qua commitContent nếu ứng dụng nhận ảnh, ngược lại đưa URI vào clipboard hệ thống. Kho ảnh nằm trong menu riêng, không trộn ảnh vào danh sách văn bản của host.
+- Việt hóa phần thông báo bảng tạm trống và Gửi nhanh; rút gọn nhãn Giọng nói/Viết tay ở menu. Chữ trong hình/lottie minh họa của màn cài đặt vẫn còn tài nguyên gốc.
+- Bỏ sửa chiều cao chung của view native để tránh phá bố cục cố định. Hộp Plus dùng nền kín, nội dung dọc và nút kích thước rõ ràng, không chồng lên menu. Các thẻ React Native vẫn đo theo Yoga như 0.1.4.
+
+Kiểm tra: Morphe --validate đạt; 15 bài Robolectric đạt; 36 layout/901 mảng font đọc đúng int[]; 23.546 thân hàm HBC và bảng literal/exception giữ nguyên. Đã quan sát phím cách/dấu chấm, tab, icon ghim, trạng thái ghim qua khởi động lại và hộp Plus trên giả lập. Màn bật tự lưu/cấp quyền mở được. Bộ nhập ảnh, chống trùng và giữ ảnh ghim đã kiểm tra qua MediaStore và luồng PNG thật trong Robolectric; chưa xác nhận dán ảnh vào ứng dụng nhắn tin thực tế. Không cài/cập nhật APK trên điện thoại.
+
+Giả lập 16KB cần `bionic.linker.16kb.app_compat.enabled=true` để tải thư viện ARM 8KB có sẵn trong APK gốc. Cờ này mất khi khởi động lại giả lập; không phải thay đổi cho điện thoại HONOR.
+
+SHA-256 MPP: `7fd53bc1c84063cb3dc1991f7ec7f399e3af97274da5d6bf15ee254945f74e95`.
+
+# Kiểm tra 0.1.4 — 02/11/2026
+
+- Ảnh điện thoại xác nhận ImeMainSettingActivity chỉ còn nền đen. Log điện thoại còn có crash `:hld`: Gson yêu cầu int nhưng gặp `mainTextSize=26.85`; đã sửa bằng Math.round.
+- Bật native compatibility của máy ảo PC để tái hiện được APK. Bản cũ lỗi JavaScript `Cannot read property getColorScheme of undefined`. Nâng lên 0.1.3 vẫn tải bundle cũ từ thư mục host cùng version. Bản 0.1.4 đổi cache key; đã cập nhật máy ảo giữ nguyên dữ liệu, thấy màn chính và mở được Bảng nhớ tạm.
+- Kiểm chứng trực quan Bảng nhớ tạm: tiêu đề dài xuống hai dòng, công tắc không bị cắt, chiều cao thẻ tăng. Màn chính vẫn có thẻ và vùng cuộn hoạt động. Chưa xác nhận mọi màn cài đặt hay chữ trong tài nguyên ảnh/video/lottie.
+- Morphe --validate trên APK gốc: đạt. Gson đọc int[] trên 36 layout, 889 mảng font: đạt. 9 bài kiểm tra Robolectric gồm node ảo và chỉ shrink cột trong row: đạt. 4 HBC giữ nguyên mã chạy của 23.546 hàm và literal/exception tables.
+- Không cài hoặc xóa dữ liệu app trên điện thoại. Bản chẩn đoán chỉ chạy trên máy ảo PC; MPP phát hành không có phần bật log chẩn đoán.
+
+SHA-256 MPP: `6e22259c07a1e7227d67a2efa389d115d943414f4f27a3001f13044349031fa1`.
+
+## Lịch sử 0.1.3
+
+# Kiểm tra bản sửa 0.1.3 — 02/11/2026
+
+Morphe đã vá cả hai patch với `--validate` lên APK gốc 3.3.0 thành công. Bảy bài kiểm tra Robolectric mới bao gồm: thẻ React Native tự tăng chiều cao và giữ minimum; giữ bố cục không dịch; font không giảm lặp; nhãn native co chữ và tránh sửa EditText; tham số dịch VI/EN và loại trừ truy vấn khác; cấu hình `vi-VN`; hủy phiên giọng nói. Telex/từ điển: 77 kiểm tra đạt.
+
+Parser Hermes độc lập đọc toàn bộ 4 HBC, so 23.546 thân hàm, literal tables và exception tables. `platform.hbc` bằng từng byte với APK gốc; `Appearance`, `Switch`, `On` được giữ nguyên. Kiểm chứng build và chữ ký APK đạt; không cài APK này lên điện thoại.
+
+Giới hạn: kiểm thử giọng nói mới xác nhận cấu hình Intent và vòng đời phiên, chưa thu âm tiếng Việt thật. Chưa gọi dịch vụ dịch Tencent để xác nhận kết quả dịch. Chưa kiểm tra trực quan toàn bộ màn hình đã thay bố cục trên máy thật. Máy ảo Android đang có không chạy được APK do lỗi tương thích native/page-size nên không dùng làm bằng chứng app đã chạy thành công.
+
+MPP được ghi đè đúng đường dẫn cũ trong dist, kèm bản canonical 0.1.3 và SHA-256. Mã nguồn, bảng dịch và script tạo gói đã cập nhật đồng bộ.
+
+## Lịch sử kiểm tra 0.1.2
+
 # BuWin Keyboard 0.1.2 — kiểm tra trên PC
 
 Ngày: 31/10/2026. Không cài app kiểm thử hoặc cập nhật bàn phím trên điện thoại trong đợt sửa 0.1.2.

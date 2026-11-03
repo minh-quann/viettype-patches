@@ -25,6 +25,16 @@ public final class Vietnamese {
     private static boolean enabled = true, eligible = true, deleting, loading;
     private static volatile Lexicon lexicon;
     private static int expected = -1;
+    private static UserWords personal;
+    private static boolean learnAllowed, publishing, closing, hostRefreshPosted;
+    private static String previousWord="";
+    private static View displayedView;
+    private static List<String> displayedWords=new ArrayList<>();
+    static InputMethodService inputService(){return current.get();}
+    private static void remember(String word){if(learnAllowed&&personal!=null){personal.learn(previousWord,word);previousWord=UserWords.clean(word);}}
+    public static boolean onHostCandidates(Object view){if(!active()||publishing)return false;if(view instanceof View)nativeCandidateView=new WeakReference<>((View)view);if(!hostRefreshPosted){hostRefreshPosted=true;InputMethodService service=current.get();if(service!=null)new android.os.Handler(service.getMainLooper()).post(()->{hostRefreshPosted=false;refresh();});}return true;}
+    public static boolean onHostCandidateClear(){return active()&&!publishing&&!closing;}
+
 
     // Reflection cache for native WeType candidate bar
     private static Class<?> candidateClass;
@@ -70,6 +80,7 @@ public final class Vietnamese {
             Class<?> a3Class = Class.forName("com.tencent.wetype.plugin.hld.utils.a3", false, cl);
             Object a3Instance = a3Class.getField("a").get(null);
             a3Class.getMethod("W3", boolean.class).invoke(a3Instance, true);
+            a3Class.getMethod("t3", String.class, boolean.class).invoke(a3Instance, "ime_voice_input_long_click_trigger", false);
             a3Class.getMethod("t3", String.class, boolean.class).invoke(a3Instance, "ime_clipboard_if_show_in_candidate", true);
 
             Class<?> r2Class = Class.forName("com.tencent.wetype.plugin.hld.utils.r2", false, cl);
@@ -83,8 +94,13 @@ public final class Vietnamese {
 
     public static void start(InputMethodService service, EditorInfo info) {
         current = new WeakReference<>(service);
+        VietnameseVoice.attach(service);
+        ClipboardExtras.attach(service);
         clear();
-        enabled = service.getSharedPreferences("viettype", 0).getBoolean("enabled", true);
+        AutoCaps.init(service);
+        android.content.SharedPreferences prefs=service.getSharedPreferences("viettype",0);
+        if(prefs.getInt("input_model_version",0)<17)prefs.edit().putBoolean("enabled",true).putInt("input_model_version",17).apply();
+        enabled=prefs.getBoolean("enabled",true);
         int type = info == null ? 0 : info.inputType;
         int variation = type & InputType.TYPE_MASK_VARIATION;
         eligible = (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
@@ -94,6 +110,9 @@ public final class Vietnamese {
             && variation != InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             && variation != InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
             && variation != InputType.TYPE_TEXT_VARIATION_URI;
+        learnAllowed=eligible&&(info==null||(info.imeOptions&EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)==0);
+        if(personal==null)personal=new UserWords(new java.io.File(service.getFilesDir(),"buwin-user-words.json"));
+        previousWord="";displayedView=null;displayedWords=new ArrayList<>();
         expected = info == null ? -1 : info.initialSelEnd;
         Translator.init(service);
         initReflection(service.getClassLoader());
@@ -114,6 +133,20 @@ public final class Vietnamese {
         }, "VietType-dictionary").start();
     }
 
+    public static void finishClipboard() { finish(); }
+    public static void commitClipboard(String text) {
+        InputConnection ic = connection();
+        if (ic == null || text == null) return;
+        finish(); ic.commitText(text, 1); expected = -1; refresh();
+    }
+    public static void commitVoice(InputConnection input, String text) {
+        if (!active() || input == null || text == null || text.length() == 0) return;
+        finish();
+        input.commitText(text, 1);
+        expected = -1;
+        refresh();
+    }
+
     public static boolean active() { return current.get() != null && enabled && eligible; }
 
     public static void showInput() {
@@ -128,12 +161,13 @@ public final class Vietnamese {
             Object instance = manager.getField("a").get(null);
             int type = (Integer) manager.getMethod("o0").invoke(instance);
             if (type < 100) {
-                Object english = layout.getField("EnglishQwerty").get(null);
+                Object english = null;for(Object value:layout.getEnumConstants())if(((Enum<?>)value).name().equals("EnglishQwerty")){english=value;break;}if(english==null)throw new NoSuchFieldException("EnglishQwerty enum value");
                 manager.getMethod("b3", layout, android.os.Bundle.class).invoke(instance, english, null);
             }
         } catch (ReflectiveOperationException e) {
             android.util.Log.e("VietType", "Cannot select QWERTY layout; select English QWERTY manually", e);
         }
+        AutoCaps.update();AutoCaps.schedule();
         refresh();
     }
 
@@ -148,18 +182,19 @@ public final class Vietnamese {
         InputConnection ic = connection();
         if (ic != null && raw.length() > 0) ic.finishComposingText();
         clear();
-        closeNativeCandidates();
     }
 
-    public static void stop() {
+    public static void stop() { VietnameseVoice.cancel();SpaceCursor.cancel();
         finish();
         current.clear();
+        closeNativeCandidates();previousWord="";
         expected = -1;
     }
 
     public static void selection(int oldStart, int oldEnd, int start, int end, int composingStart, int composingEnd) {
-        if (raw.length() == 0) { expected = end; return; }
-        if (start != end || (end != expected && end != composingEnd)) { finish(); expected = end; }
+        AutoCaps.update();
+        if (raw.length() == 0) { expected = end; if(start==0&&end==0){previousWord="";refresh();} return; }
+        if (start != end || (end != expected && end != composingEnd)) { finish(); previousWord="";expected = end; refresh(); }
     }
 
     private static void verify(InputConnection ic) {
@@ -188,7 +223,7 @@ public final class Vietnamese {
         try {
             for (int i = 0; i < text.length(); i++) {
                 char c = text.charAt(i);
-                if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
+                if (Character.isLetter(c) && Character.UnicodeBlock.of(c) != Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS) {
                     int previous = rendered.length();
                     if (raw.length() >= 64) finish();
                     raw.append(c);
@@ -196,7 +231,9 @@ public final class Vietnamese {
                     if (!ic.setComposingText(rendered, 1)) { clear(); return false; }
                     if (expected >= 0) expected += rendered.length() - previous;
                 } else {
+                    if(raw.length()>0)remember(rendered);
                     finish();
+                    if(!Character.isWhitespace(c))previousWord="";
                     String value = String.valueOf(c);
                     if (Character.isHighSurrogate(c) && i + 1 < text.length()) value += text.charAt(++i);
                     ic.commitText(value, 1);
@@ -204,6 +241,7 @@ public final class Vietnamese {
                 }
             }
         } finally { ic.endBatchEdit(); }
+        AutoCaps.update();
         refresh();
         return true;
     }
@@ -225,8 +263,11 @@ public final class Vietnamese {
             else ic.deleteSurroundingTextInCodePoints(1, 0);
             expected = -1;
         }
+        AutoCaps.update();
         refresh();
     }
+
+    public static boolean doubleSpace(Object key){if(!active()||connection()==null||key==null)return false;try{if(((Number)ClipboardExtras.call(key,"e0")).intValue()!=6)return false;}catch(Exception e){return false;}InputConnection ic=connection();CharSequence before=ic.getTextBeforeCursor(4,0);if(before!=null&&before.length()>=2&&before.charAt(before.length()-1)==' '){int previous=Character.codePointBefore(before,before.length()-1);if(Character.isLetterOrDigit(previous)||previous=='"'||previous==')'||previous=='\''||previous==0x201d){finish();ic.beginBatchEdit();try{ic.deleteSurroundingText(1,0);ic.commitText(". ",1);}finally{ic.endBatchEdit();}previousWord="";expected=-1;AutoCaps.update();refresh();return true;}}return type(" ");}
 
     public static boolean function(int code, Object payload) {
         if (!active() || connection() == null) return false;
@@ -268,6 +309,8 @@ public final class Vietnamese {
 
     public static View wrap(InputMethodService service, View original) {
         if (original == null) return null;
+        AdaptiveUi.observe(original);
+        GlassFooter.attach(service,original);
         current = new WeakReference<>(service);
         Translator.init(service);
         initReflection(service.getClassLoader());
@@ -312,17 +355,21 @@ public final class Vietnamese {
         }
         if (cv == null || !reflectionInitDone) return;
 
-        if (!active() || raw.length() == 0) {
-            closeNativeCandidates();
-            return;
-        }
-
-        List<String> words = new ArrayList<>();
-        words.add(rendered);
-        if (lexicon != null) {
-            words.addAll(lexicon.suggest(rendered, 7));
-        }
+        if (!active()) {closeNativeCandidates();return;}
+        List<String> words=suggestions();
+        if(words.isEmpty()){closeNativeCandidates();return;}
+        if(cv==displayedView&&words.equals(displayedWords)){CandidateToolbar.show(cv);return;}
         showNativeCandidates(cv, words);
+    }
+
+    private static List<String> suggestions(){
+        if(raw.length()==0&&previousWord.isEmpty())return new ArrayList<>();
+        LinkedHashSet<String> ranked=new LinkedHashSet<>();
+        if(raw.length()>0)ranked.add(rendered);
+        if(learnAllowed&&personal!=null)ranked.addAll(personal.suggest(rendered,previousWord,7));
+        if(raw.length()>0&&lexicon!=null)ranked.addAll(lexicon.suggest(rendered,7));
+        List<String> words=new ArrayList<>(ranked);if(words.size()>8)words=new ArrayList<>(words.subList(0,8));
+        return words;
     }
 
     private static void showNativeCandidates(View cv, List<String> words) {
@@ -340,32 +387,40 @@ public final class Vietnamese {
                 }
                 list.add(item);
             }
-            candidateMethodX.invoke(cv, list, 0, true, false);
+            publishing=true;
+            try {
+                if(cv==displayedView&&!displayedWords.isEmpty()){
+                    Object scroll=ClipboardExtras.call(cv,"getAssociationContainerRv");
+                    Object adapter=ClipboardExtras.call(scroll,"getAdapter");
+                    @SuppressWarnings("unchecked") List<Object> backing=(List<Object>)ClipboardExtras.field(cv,"g0");
+                    backing.clear();backing.addAll(list);ClipboardExtras.call(adapter,"e");cv.invalidate();
+                }else candidateMethodX.invoke(cv,list,0,true,false);
+                try{((View)ClipboardExtras.call(cv,"getStrikeContainerRl")).setVisibility(View.GONE);}catch(Exception ignored){}
+                CandidateToolbar.show(cv);
+                displayedView=cv;displayedWords=new ArrayList<>(words);
+            }finally{publishing=false;}
         } catch (Throwable t) {
             android.util.Log.e("VietType", "Error showing native candidates", t);
         }
     }
 
     private static void closeNativeCandidates() {
-        View cv = nativeCandidateView.get();
-        if (cv != null && candidateMethodY0 != null) {
-            cv.post(() -> {
-                try {
-                    candidateMethodY0.invoke(cv);
-                } catch (Throwable ignored) {}
-            });
-        }
+        View cv=nativeCandidateView.get();if(cv==null||candidateMethodY0==null)return;
+        if(cv.getHandler()!=null&&android.os.Looper.myLooper()!=cv.getHandler().getLooper()){cv.post(()->refresh());return;}
+        try{closing=true;CandidateToolbar.hide(cv);candidateMethodY0.invoke(cv);CandidateToolbar.clearHostPreedit(cv);CandidateToolbar.tint(cv);}catch(Throwable ignored){}finally{closing=false;displayedView=null;displayedWords=new ArrayList<>();}
     }
 
+    public static void dismissSuggestions(){finish();previousWord="";expected=-1;closeNativeCandidates();}
+
     public static boolean onCandidateClicked(Object candidateObj) {
-        if (!active() || raw.length() == 0 || candidateObj == null) return false;
+        if (!active() || candidateObj == null) return false;
         try {
             String text = null;
             if (candidateItemTextField != null) {
                 Object val = candidateItemTextField.get(candidateObj);
                 if (val instanceof String) text = (String) val;
             }
-            if (text != null && !text.isEmpty()) {
+            if (text != null && !text.isEmpty() && displayedWords.contains(text)) {
                 choose(text);
                 return true; // Vietnamese suggestion handled, consume event
             }
@@ -377,14 +432,14 @@ public final class Vietnamese {
 
     private static void choose(String word) {
         InputConnection ic = connection();
-        if (!active() || ic == null || raw.length() == 0) return;
+        if (!active() || ic == null) return;
         verify(ic);
-        if (raw.length() == 0) return;
+        remember(word);
         ic.commitText(word + " ", 1);
         ic.finishComposingText();
         clear();
         expected = -1;
-        closeNativeCandidates();
+        refresh();
     }
 
     public static int enterIcon(View keyboard) {

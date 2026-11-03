@@ -1,0 +1,20 @@
+package vn.honor.viettype;
+import android.content.Context;import android.graphics.*;import android.graphics.drawable.Drawable;import android.view.View;
+/** Share the host popup palette and the pressed key's corner geometry. */
+public final class PopupSkin {
+ static float keyRadius;static boolean letterKey;
+ public static void captureKey(Object key){try{keyRadius=((Number)ClipboardExtras.call(key,"j")).floatValue();String text=(String)ClipboardExtras.call(key,"R");letterKey=text.length()==1&&Character.isLetter(text.charAt(0));}catch(Exception ignored){}}
+ public static float corner(float original){return keyRadius>0?keyRadius:original;}
+ public static boolean connected(Object popup,boolean original){try{String type=String.valueOf(ClipboardExtras.call(popup,"getFloatViewType"));if(letterKey&&(type.equals("SYMBOL")||type.equals("SYMBOL_SINGLE")||type.equals("SYMBOL_HOVER")))return true;}catch(Exception ignored){}return original;}
+ static int color(View view,String name,int fallback){try{int resource=Class.forName("com.tencent.wetype.plugin.hld.o").getField(name).getInt(null);return (Integer)Class.forName("com.tencent.wetype.plugin.hld.utils.i3").getMethod("k",Context.class,int.class).invoke(null,view.getContext(),resource);}catch(Exception e){return fallback;}}
+ static float nativeRadius(View view){float radius=keyRadius>0?keyRadius:ClipboardExtras.dp(view,8);try{Class<?> q=Class.forName("com.tencent.wetype.plugin.hld.floatview.q");Object config=ClipboardExtras.call(q.getField("a").get(null),"t");radius=((Number)ClipboardExtras.call(config,"h")).floatValue();}catch(Exception ignored){}return radius;}
+ static Drawable anchored(View view,int bodyHeight,float tip){int mode=view.getResources().getConfiguration().uiMode&48;return new Anchored(color(view,"ime_color_12",mode==32?0xff666666:0xffeeeeee),color(view,"ime_color_09",0x22666666),Math.max(nativeRadius(view)*1.5f,ClipboardExtras.dp(view,16)),bodyHeight,tip,ClipboardExtras.dp(view,9));}
+ static final class Anchored extends Drawable {
+  final int fill,stroke,body;final float radius,tip,half;final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);final Path shape=new Path();
+  Anchored(int fill,int stroke,float radius,int body,float tip,float half){this.fill=fill;this.stroke=stroke;this.radius=radius;this.body=body;this.tip=tip;this.half=half;}
+  void path(){Rect b=getBounds();float r=Math.min(radius,Math.min(b.width()/2f,body/2f)),center=Math.max(r+half,Math.min(b.width()-r-half,tip));shape.reset();shape.addRoundRect(new RectF(b.left+.5f,b.top+.5f,b.right-.5f,b.top+body),r,r,Path.Direction.CW);Path tail=new Path();float x=b.left+tip,y=b.top+body;tail.moveTo(b.left+center-half,y-1);tail.quadTo(b.left+center-half/2,y,x-1,b.bottom-2);tail.quadTo(x,b.bottom,x+1,b.bottom-2);tail.quadTo(b.left+center+half/2,y,b.left+center+half,y-1);tail.close();shape.op(tail,Path.Op.UNION);}
+  public void draw(Canvas canvas){path();paint.setStyle(Paint.Style.FILL);paint.setColor(fill);canvas.drawPath(shape,paint);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1);paint.setColor(stroke);canvas.drawPath(shape,paint);}
+  public void getOutline(Outline outline){Rect b=getBounds();outline.setRoundRect(b.left,b.top,b.right,b.top+body,radius);}
+  public void setAlpha(int value){paint.setAlpha(value);}public void setColorFilter(ColorFilter filter){paint.setColorFilter(filter);}public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+ }
+}

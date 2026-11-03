@@ -7,7 +7,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 dist = root / 'dist'
 dist.mkdir(exist_ok=True)
-version = '0.1.2'
+version = '0.2.4'
 manifest = '\r\n'.join([
     'Manifest-Version: 1.0', 'Name: BuWin Keyboard Local Patches',
     'Description: Vietnamese localization and Telex for WeType glass 3.3.0',
@@ -34,3 +34,9 @@ digest = hashlib.sha256(output.read_bytes()).hexdigest()
 output.with_suffix('.mpp.sha256').write_text(f'{digest}  {output.name}\n')
 print(output)
 print(digest)
+
+# Preserve the local bundle paths already selected in Morphe.
+for alias in ('buwin-keyboard-0.1.2.mpp', 'viettype-0.1.0.mpp'):
+    target = dist / alias
+    target.write_bytes(output.read_bytes())
+    target.with_suffix('.mpp.sha256').write_text(f'{digest}  {alias}\n')

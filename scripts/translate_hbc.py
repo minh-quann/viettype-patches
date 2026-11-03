@@ -6,6 +6,7 @@ handlers and debug records contain function-relative offsets and remain intact.
 """
 import hashlib
 import json
+import re
 import struct
 import zipfile
 from pathlib import Path
@@ -55,7 +56,11 @@ def translate(data, mapping):
         cursor += n
     for i, source in enumerate(strings):
         translated = mapping.get(source)
-        if translated is None or translated == source or i in identifier_ids: continue
+        # Hermes also stores module names and computed property keys as ordinary
+        # strings. Preserve ASCII tokens even when not tagged as identifiers.
+        if (translated is None or translated == source or i in identifier_ids
+                or re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_.$/@:-]*", source)):
+            continue
         raw = translated.encode('utf-16le', errors='surrogatepass')
         if len(storage) & 1: storage.append(0)
         offset = len(storage)

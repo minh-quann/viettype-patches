@@ -53,7 +53,7 @@ public final class Telex {
             }
             if (k == 'd') {
                 int d = lastBase(s, "dđ");
-                if (d >= 0 && d == s.length() - 1) {
+                if (d >= 0) {
                     if (base(s.charAt(d)) == 'd') { replace(s, d, 'đ'); continue; }
                     replace(s, d, 'd'); s.append(key); continue;
                 }
@@ -61,7 +61,7 @@ public final class Telex {
             if (k == 'a' || k == 'e' || k == 'o') {
                 String group = k == 'a' ? "aâ" : k == 'e' ? "eê" : "oô";
                 int i = lastBase(s, group);
-                if (i >= 0 && i == lastVowel(s)) {
+                if (i >= 0) {
                     char b = base(s.charAt(i));
                     if (b == k) { replace(s, i, k == 'a' ? 'â' : k == 'e' ? 'ê' : 'ô'); continue; }
                     replace(s, i, k); s.append(key); continue;
@@ -89,7 +89,10 @@ public final class Telex {
                 }
                 directW = s.length(); s.append(matchCase('ư', key)); continue;
             }
-            s.append(key);
+            // A selected Vietnamese vowel carries its shape and tone into the raw replay.
+            boolean accented=false;
+            for(String row:VOWELS){int index=row.indexOf(k);if(index>0){tone=index;s.append(matchCase(row.charAt(0),key));accented=true;break;}}
+            if(!accented)s.append(key);
         }
         int i = toneTarget(s);
         if (tone > 0 && i >= 0) {
