@@ -9,16 +9,24 @@ public final class EmojiOptions {
  public static boolean prepare(Object holder,Object data,int index,boolean original){bindings.put(holder,new Binding(data,index,original));return enabled(ClipboardExtras.app)?false:original;}
  public static void bound(Object holder){boolean system=enabled(ClipboardExtras.app);try{List<?> pairs=(List<?>)ClipboardExtras.field(holder,"c");for(Object pair:pairs){TextView text=(TextView)ClipboardExtras.call(pair,"j");if(system)text.setTypeface(Typeface.DEFAULT);}}catch(Exception e){android.util.Log.w("VietType","Cannot select system emoji typeface",e);}}
  public static void opened(View panel){
-  panel.post(()->{
+  if(panel.getTag(0x7e071091)!=null)return;
+  panel.setTag(0x7e071091,Boolean.TRUE);
+  panel.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+   android.graphics.drawable.Drawable applied;
+   public boolean onPreDraw(){
+   if(panel.getBackground()==applied&&applied!=null)return true;
    android.graphics.drawable.GradientDrawable surface=new android.graphics.drawable.GradientDrawable();
    surface.setColor(PopupSkin.dark(panel)?0x66202020:0x66ffffff);
    surface.setCornerRadius(ClipboardExtras.dp(panel,22));
+   applied=surface;
    panel.setBackground(surface);
    panel.setClipToOutline(true);
    for(String getter:new String[]{"getSymbolEmojiContentPv","getSymbolEmojiTitleBoard","getSymbolTypeRv"})try{
     View child=(View)ClipboardExtras.call(panel,getter);
     if(child!=null)child.setBackgroundColor(android.graphics.Color.TRANSPARENT);
    }catch(Exception ignored){}
+   return true;
+   }
   });
  }
  static void reload(){for(Map.Entry<Object,Binding> entry:new ArrayList<>(bindings.entrySet())){Object holder=entry.getKey();Binding binding=entry.getValue();if(holder==null||binding.data==null)continue;try{ClipboardExtras.call(holder,"d",new Class<?>[]{binding.data.getClass(),int.class,boolean.class},binding.data,binding.index,binding.original);}catch(Exception e){android.util.Log.w("VietType","Cannot refresh emoji row",e);}}}
