@@ -430,6 +430,8 @@ public final class VietTypePatches {
                 if(!nativeSettingsRouted)throw new IllegalStateException("Settings lifecycle superclass changed");
                 MutableMethod settingsRoot=method(ctx,"Lcom/tencent/wetype/plugin/hld/reactnative/activity/c;","B0");
                 for(int j=settingsRoot.getImplementation().getInstructions().size()-1;j>=0;j--)if(settingsRoot.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_OBJECT){int reg=((OneRegisterInstruction)settingsRoot.getImplementation().getInstructions().get(j)).getRegisterA();insert(settingsRoot,j,"invoke-static {p0, v"+reg+"}, Lvn/honor/viettype/EmojiOptions;->settings(Landroid/app/Activity;Landroid/view/View;)Landroid/view/View;\nmove-result-object v"+reg+"\ninvoke-static {p0, v"+reg+"}, Lvn/honor/viettype/AutoCaps;->settings(Landroid/app/Activity;Landroid/view/View;)Landroid/view/View;\nmove-result-object v"+reg);}
+                MutableMethod emojiOpen=method(ctx,"Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/S11EmojiKeyboard;","d0");
+                insert(emojiOpen,0,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/EmojiOptions;->opened(Landroid/view/View;)V");
                 MutableMethod emojiRow=method(ctx,"Lcom/tencent/wetype/plugin/hld/emoji/u;","d","Ldd/d;","I","Z");
                 insert(emojiRow,0,"invoke-static/range {p0 .. p3}, Lvn/honor/viettype/EmojiOptions;->prepare(Ljava/lang/Object;Ljava/lang/Object;IZ)Z\nmove-result p3");
                 for(int j=emojiRow.getImplementation().getInstructions().size()-1;j>=0;j--)if(emojiRow.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_VOID)
