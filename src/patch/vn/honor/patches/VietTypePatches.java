@@ -370,7 +370,7 @@ public final class VietTypePatches {
         try(Reader reader=new InputStreamReader(resource("viettype/translations.json"),StandardCharsets.UTF_8)){
             labels=new Gson().fromJson(reader,new TypeToken<Map<String,String>>(){}.getType());
         }catch(IOException e){throw new IllegalStateException(e);}
-        List<String> classes=new ArrayList<>();ctx.classDefForEach(c->{if(c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/customphrase/")||c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/translatingwhilewriting/")||c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/sms/")||c.getType().equals("Lcom/tencent/wetype/plugin/hld/utils/n1;")||c.getType().equals("Lcom/tencent/wetype/plugin/hld/candidate/q;"))classes.add(c.getType());return Unit.INSTANCE;});
+        List<String> classes=new ArrayList<>();ctx.classDefForEach(c->{if(c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/customphrase/")||c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/translatingwhilewriting/")||c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/sms/")||c.getType().equals("Lcom/tencent/wetype/plugin/hld/utils/n1;")||c.getType().equals("Lcom/tencent/wetype/plugin/hld/candidate/q;")||c.getType().equals("Lcom/tencent/wetype/plugin/hld/candidate/f0;"))classes.add(c.getType());return Unit.INSTANCE;});
         for(String type:classes)for(MutableMethod method:ctx.mutableClassDefBy(type).getMethods()){
             if(method.getImplementation()==null)continue;
             for(int i=method.getImplementation().getInstructions().size()-1;i>=0;i--){Instruction ins=method.getImplementation().getInstructions().get(i);
@@ -540,6 +540,8 @@ public final class VietTypePatches {
                         insert(clipboardToolbar,i,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/ClipboardExtras;->toolbar(Ljava/lang/Object;)V");
                 insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/float/f;","q","Z"),0,"invoke-static {}, Lvn/honor/viettype/LandscapeLayout;->managed()Z\nmove-result v0\nif-eqz v0, :buwin_float_original\ninvoke-static/range {p0 .. p1}, Lvn/honor/viettype/LandscapeLayout;->apply(Ljava/lang/Object;Z)Z\nmove-result v0\nreturn v0\n:buwin_float_original\nnop");
                 insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/float/f;","j0","Z","Z","Ljava/lang/String;"),0,"invoke-static/range {p1 .. p2}, Lvn/honor/viettype/LandscapeLayout;->manual(ZZ)V");
+                insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/candidate/f0;","s","I","Z","Lbo/l;"),0,"invoke-static/range {p1 .. p1}, Lvn/honor/viettype/NativeHints;->obsolete(I)Z\nmove-result v0\nif-eqz v0, :buwin_current_tip\nreturn-void\n:buwin_current_tip\nnop");
+                insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/floatview/o;","getItemWidth"),0,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/PopupSkin;->actionWidth(Ljava/lang/Object;)I\nmove-result v0\nif-lez v0, :buwin_original_item_width\nreturn v0\n:buwin_original_item_width\nnop");
                 MutableMethod recordClipboard=method(ctx,"Lcom/tencent/wetype/plugin/hld/dao/b;","b","Lcom/tencent/wetype/plugin/hld/clipboard/b0;");
                 insert(recordClipboard,0,"invoke-static/range {p1 .. p1}, Lvn/honor/viettype/ClipboardHistory;->recorded(Ljava/lang/Object;)V");
                 MutableMethod bindClipboard = method(ctx, "Lcom/tencent/wetype/plugin/hld/clipboard/y;", "i", "Lcom/tencent/wetype/plugin/hld/clipboard/b0;", "I", "I", "F", "I", "Z", "Z", "Lcom/tencent/wetype/plugin/hld/clipboard/r$a;");

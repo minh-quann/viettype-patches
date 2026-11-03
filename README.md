@@ -1,10 +1,11 @@
 # Cập nhật 0.2.7 — 03/11/2026
 
-- Các trang Hỗ trợ nhập liệu, Emoji và Bảng tạm dùng PreferenceActivity/SwitchPreference chuẩn Android, cuộn trong cùng một danh sách.
+- Các trang Hỗ trợ nhập liệu, Emoji và Bảng tạm dùng điều khiển native Android, giữ thiết kế nền, thẻ, tiêu đề và công tắc xanh của app; cuộn trong cùng một danh sách.
 - Thêm tùy chọn tách/không tách bàn phím khi xoay ngang; lựa chọn này được ưu tiên thay vì tự động bật chế độ nổi. Người dùng vẫn có thể chủ động chọn bàn phím nổi.
 - Bảng tạm chính hiển thị danh sách văn bản và ảnh, hỗ trợ ghim và xóa từng mục. Dấu ba chấm mở bộ lọc; lưu tối đa 200 văn bản và 50 ảnh chưa ghim, giữ riêng các mục ghim.
+- Rút gọn hai nút thành icon + Hoàn tác/Xóa, đo chiều rộng theo chữ; chặn hướng dẫn cũ về mic trên phím cách.
 - Bộ lọc và thao tác từng mục nằm ngay trong bảng tạm, dùng chung nền, chữ và bo góc với bàn phím; không mở PopupMenu bên ngoài. Bộ lọc chỉ chọn một loại tại một thời điểm.
-- Kiểm chứng: 85 kiểm thử đạt, Morphe --validate đạt, 23.546 thân hàm Hermes giữ nguyên và 166.942 phương thức không có nhánh điều kiện offset 0. Đã cài và chụp giao diện trên máy ảo BW; không cài hoặc xóa dữ liệu điện thoại thật.
+- Kiểm chứng: 88 kiểm thử đạt, Morphe --validate đạt, 23.546 thân hàm Hermes giữ nguyên và 166.962 phương thức không có nhánh điều kiện offset 0. Đã cài và chụp giao diện trên máy ảo BW; không cài hoặc xóa dữ liệu điện thoại thật.
 
 # Cập nhật 0.2.6 — 03/11/2026
 
