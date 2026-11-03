@@ -3,6 +3,7 @@ import android.content.*;import android.view.*;import android.widget.*;import an
 /** Reuse the native inline language strip and its expand/collapse animation. */
 public final class WorldTranslation {
  static WeakReference<Object> current=new WeakReference<>(null);static boolean choosingSource;
+ public static android.view.inputmethod.InputConnection connection(){try{Class<?> type=Class.forName("com.tencent.wetype.plugin.hld.translatingwhilewriting.q");return (android.view.inputmethod.InputConnection)ClipboardExtras.call(type.getField("a").get(null),"j0");}catch(Exception ignored){return null;}}
  static android.content.SharedPreferences prefs(){return ClipboardExtras.app.getSharedPreferences("buwin_translation",0);}
  static int source(){return ClipboardExtras.app==null?0:prefs().getInt("source",0);}static int target(){return ClipboardExtras.app==null?2:prefs().getInt("target",2);}
  public static String header(String ignored){return VietnameseFeatures.name(source())+" → "+VietnameseFeatures.name(target());}

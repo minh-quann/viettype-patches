@@ -71,6 +71,22 @@ public final class CandidateToolbar {
   for(int rule:new int[]{RelativeLayout.ALIGN_PARENT_TOP,RelativeLayout.ALIGN_PARENT_BOTTOM,RelativeLayout.ABOVE,RelativeLayout.BELOW,RelativeLayout.ALIGN_TOP,RelativeLayout.ALIGN_BOTTOM})p.removeRule(rule);
   p.removeRule(RelativeLayout.CENTER_VERTICAL);p.topMargin=top;p.bottomMargin=0;p.addRule(centerY<0?RelativeLayout.CENTER_VERTICAL:RelativeLayout.ALIGN_PARENT_TOP);scroll.setLayoutParams(p);
  }catch(Exception e){android.util.Log.e("VietType","Cannot center native candidates",e);}}
+ public static void transition(View candidate){
+  State state=states.get(candidate);if(state==null)return;
+  View row=state.scroll;
+  if(row.getAlpha()<.99f)return;
+  android.animation.ValueAnimator fade=android.animation.ValueAnimator.ofFloat(0f,1f);
+  fade.setDuration(130);
+  fade.addUpdateListener(animation->{
+   float progress=(Float)animation.getAnimatedValue();
+   row.setAlpha(.72f+.28f*progress);
+   if(android.os.Build.VERSION.SDK_INT>=31){
+    float radius=ClipboardExtras.dp(row,2)*(1-progress);
+    row.setRenderEffect(radius>.1f?android.graphics.RenderEffect.createBlurEffect(radius,radius,android.graphics.Shader.TileMode.CLAMP):null);
+   }
+  });
+  fade.start();
+ }
  public static void clearHostPreedit(View candidate){for(String getter:new String[]{"getStrikeTv","getPendingInputSuffixTv"})try{Object text=ClipboardExtras.call(candidate,getter);if(text instanceof TextView)((TextView)text).setText("");}catch(Exception ignored){}try{((View)ClipboardExtras.call(candidate,"getStrikeContainerRl")).setVisibility(View.GONE);}catch(Exception ignored){}}
  public static void tint(View candidate){try{View image=(View)ClipboardExtras.call(candidate,"getLogoIv");image.setAlpha(1);if(image instanceof ImageView){((ImageView)image).setImageAlpha(255);((ImageView)image).setColorFilter(android.graphics.Color.WHITE,android.graphics.PorterDuff.Mode.SRC_IN);}}catch(Exception ignored){}}
  public static void hide(View candidate){State state=states.remove(candidate);if(state==null)return;try{

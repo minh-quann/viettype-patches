@@ -173,7 +173,8 @@ public final class Vietnamese {
 
     private static InputConnection connection() {
         InputMethodService s = current.get();
-        return s == null ? null : s.getCurrentInputConnection();
+        InputConnection inline = WorldTranslation.connection();
+        return inline != null ? inline : s == null ? null : s.getCurrentInputConnection();
     }
 
     private static void clear() { raw.setLength(0); rendered = ""; deleting = false; }
@@ -397,6 +398,7 @@ public final class Vietnamese {
                 }else candidateMethodX.invoke(cv,list,0,true,false);
                 try{((View)ClipboardExtras.call(cv,"getStrikeContainerRl")).setVisibility(View.GONE);}catch(Exception ignored){}
                 CandidateToolbar.show(cv);
+                CandidateToolbar.transition(cv);
                 displayedView=cv;displayedWords=new ArrayList<>(words);
             }finally{publishing=false;}
         } catch (Throwable t) {
