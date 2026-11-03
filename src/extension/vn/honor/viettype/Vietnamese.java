@@ -173,6 +173,8 @@ public final class Vietnamese {
 
     private static InputConnection connection() {
         InputMethodService s = current.get();
+        InputConnection phrase = NativePanels.phraseConnection();
+        if (phrase != null) return phrase;
         InputConnection inline = WorldTranslation.connection();
         return inline != null ? inline : s == null ? null : s.getCurrentInputConnection();
     }
