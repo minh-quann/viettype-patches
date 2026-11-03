@@ -5,7 +5,7 @@ import android.preference.*;
 public final class NativeSettingsActivity extends PreferenceActivity {
  PreferenceCategory category;
  public void onCreate(android.os.Bundle saved){
-  setTheme(android.R.style.Theme_DeviceDefault_DayNight);super.onCreate(saved);Translator.init(this);
+  if(getApplicationInfo().theme!=0)setTheme(getApplicationInfo().theme);super.onCreate(saved);Translator.init(this);
   String module=getIntent().getStringExtra("moduleName");String title="SetupEmoji".equals(module)?"Biểu tượng cảm xúc":"SetupClipboard".equals(module)?"Bảng tạm":"Hỗ trợ nhập liệu";setTitle(title);AppSettingsUi.surface(this,title);
   setPreferenceScreen(getPreferenceManager().createPreferenceScreen(this));
   boolean dark=(getResources().getConfiguration().uiMode&48)==32;

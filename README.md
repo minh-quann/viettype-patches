@@ -1,3 +1,11 @@
+# Sửa toggle cài đặt — 03/11/2026
+
+- Bỏ track/thumb tự vẽ và dùng trực tiếp MMSwitchBtn lấy từ component h0/setting_group_itemview của ứng dụng.
+- Kích thước lấy từ SwitchBtnWidth và SwitchBtnHeight của app; giữ nguyên skin và animation gốc.
+- Dùng theme gốc của ứng dụng và giữ màu xanh của app cho MMSwitchBtn trên Android mới.
+- Các đường mở cài đặt cũ cùng chuyển về trang dùng component gốc. Kiểm tra callback lưu trạng thái, từ chối thay đổi và bind lại hàng.
+- Kiểm chứng: 91 kiểm thử adapter đã đạt; bản cuối được Morphe --validate kiểm tra khi build và kiểm tra giao diện trực tiếp. Không chạy lại toàn bộ kiểm thử theo yêu cầu.
+
 # Cập nhật 0.2.7 — 03/11/2026
 
 - Các trang Hỗ trợ nhập liệu, Emoji và Bảng tạm dùng điều khiển native Android, giữ thiết kế nền, thẻ, tiêu đề và công tắc xanh của app; cuộn trong cùng một danh sách.
