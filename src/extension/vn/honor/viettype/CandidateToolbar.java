@@ -6,8 +6,8 @@ import java.util.*;
 public final class CandidateToolbar {
  static final Map<View,State> states=new WeakHashMap<>();
  static final class State {
-  View logo,scroll,image; ViewGroup parent; ViewGroup.LayoutParams params,imageParams,scrollParams;
-  int index; View.OnLayoutChangeListener layout; ViewGroup.LayoutParams candidateParams;int originalHeight;
+  View logo,scroll,image,close; ViewGroup parent; ViewGroup.LayoutParams params,imageParams,scrollParams;
+  int index; View.OnLayoutChangeListener layout,closeLayout,imageLayout; int imageCx=-1;int start, imageLeft, imageTop, centerY=-1;
  }
  public static void show(View candidate){try{
   View logo=(View)ClipboardExtras.call(candidate,"getLogoContainerRl");
@@ -15,43 +15,51 @@ public final class CandidateToolbar {
   View scroll=(View)ClipboardExtras.call(candidate,"getAssociationContainerRv");
   State state=states.get(candidate);
   if(state==null){
-   state=new State();state.candidateParams=candidate.getLayoutParams();state.originalHeight=state.candidateParams==null?-1:state.candidateParams.height;state.logo=logo;state.parent=(ViewGroup)logo.getParent();
+   state=new State();state.logo=logo;state.parent=(ViewGroup)logo.getParent();
    state.index=state.parent.indexOfChild(logo);state.params=logo.getLayoutParams();
    state.scroll=scroll;state.scrollParams=scroll.getLayoutParams();
    state.image=(View)ClipboardExtras.call(candidate,"getLogoIv");state.imageParams=state.image.getLayoutParams();
+   if(state.image.getWidth()>0&&state.image.getHeight()>0){android.graphics.Rect imageBounds=new android.graphics.Rect(0,0,state.image.getWidth(),state.image.getHeight()),normalBounds=new android.graphics.Rect(0,0,normal.getWidth(),normal.getHeight());((ViewGroup)candidate).offsetDescendantRectToMyCoords(state.image,imageBounds);((ViewGroup)candidate).offsetDescendantRectToMyCoords(normal,normalBounds);state.imageCx=imageBounds.centerX();state.imageLeft=imageBounds.left-normalBounds.left;state.imageTop=imageBounds.top-normalBounds.top;state.centerY=imageBounds.centerY()-normalBounds.top;}
    states.put(candidate,state);
-   state.layout=(v,l,t,r,b,ol,ot,or,ob)->center(scroll);
+   state.start=Math.max(logo.getWidth(),state.params.width);if(state.start<=0)state.start=ClipboardExtras.dp(logo,56);
+   final State saved=state;state.layout=(v,l,t,r,b,ol,ot,or,ob)->center(scroll,saved.start,saved.centerY);
    scroll.addOnLayoutChangeListener(state.layout);
+   state.imageLayout=(v,l,t,r,b,ol,ot,or,ob)->alignImage(candidate,saved);state.image.addOnLayoutChangeListener(state.imageLayout);normal.addOnLayoutChangeListener(state.imageLayout);state.image.post(()->alignImage(candidate,saved));
   }
   if(logo.getParent()!=normal){
    ((ViewGroup)logo.getParent()).removeView(logo);
-   RelativeLayout.LayoutParams p=new RelativeLayout.LayoutParams(ClipboardExtras.dp(logo,48),-1);
+   RelativeLayout.LayoutParams p=new RelativeLayout.LayoutParams(state.start,-1);
    p.addRule(RelativeLayout.ALIGN_PARENT_START);normal.addView(logo,p);
-   RelativeLayout.LayoutParams icon=new RelativeLayout.LayoutParams(Math.max(ClipboardExtras.dp(logo,32),state.imageParams.width),Math.max(ClipboardExtras.dp(logo,32),state.imageParams.height));
-   icon.addRule(RelativeLayout.CENTER_IN_PARENT);state.image.setLayoutParams(icon);
+   // Keep the native icon dimensions and centering, including its circular artwork.
+   RelativeLayout.LayoutParams icon=new RelativeLayout.LayoutParams(state.imageParams.width,state.imageParams.height);if(state.centerY>=0){icon.addRule(RelativeLayout.ALIGN_PARENT_TOP);icon.addRule(RelativeLayout.ALIGN_PARENT_LEFT);icon.leftMargin=state.imageLeft-normal.getPaddingLeft()-logo.getPaddingLeft();icon.topMargin=state.imageTop-normal.getPaddingTop()-logo.getPaddingTop();}else icon.addRule(RelativeLayout.CENTER_IN_PARENT);state.image.setLayoutParams(icon);
   }
-  try{((View)ClipboardExtras.call(candidate,"getCloseCandidateIv")).setOnClickListener(v->Vietnamese.dismissSuggestions());}catch(Exception ignored){}
-  compact(candidate,state);
-  logo.setVisibility(View.VISIBLE);logo.setAlpha(1);state.image.setAlpha(1);if(state.image instanceof ImageView){((ImageView)state.image).setImageAlpha(255);((ImageView)state.image).setColorFilter(android.graphics.Color.WHITE,android.graphics.PorterDuff.Mode.SRC_IN);}center(scroll);
+  try{View close=(View)ClipboardExtras.call(candidate,"getCloseCandidateIv");if(state.close==null){state.close=close;final State saved=state;state.closeLayout=(v,l,t,r,b,ol,ot,or,ob)->alignClose(candidate,saved);close.addOnLayoutChangeListener(state.closeLayout);close.post(()->alignClose(candidate,saved));}close.setOnClickListener(v->Vietnamese.dismissSuggestions());close.setBackground(new CloseCircle());ViewGroup.LayoutParams closeParams=close.getLayoutParams();int diameter=state.imageParams.width;if(diameter>0&&(closeParams.width!=diameter||closeParams.height!=diameter)){closeParams.width=closeParams.height=diameter;close.setLayoutParams(closeParams);int pad=Math.max(0,diameter/10);close.setPadding(pad,pad,pad,pad);}if(close instanceof ImageView)((ImageView)close).setColorFilter(android.graphics.Color.WHITE,android.graphics.PorterDuff.Mode.SRC_IN);}catch(Exception ignored){}
+  logo.setVisibility(View.VISIBLE);logo.setAlpha(1);state.image.setAlpha(1);state.image.setVisibility(View.VISIBLE);if(state.image instanceof ImageView){((ImageView)state.image).setImageAlpha(255);((ImageView)state.image).setColorFilter(android.graphics.Color.WHITE,android.graphics.PorterDuff.Mode.SRC_IN);}center(scroll,state.start,state.centerY);
  }catch(Exception e){android.util.Log.e("VietType","Cannot preserve candidate function button",e);}}
  public static boolean drawText(Object node,android.content.Context context,android.graphics.Canvas canvas,android.graphics.Rect rect){if(!Vietnamese.active())return false;try{if(((Number)ClipboardExtras.call(node,"n")).intValue()!=ClipboardExtras.id("candidate_item_text"))return false;android.graphics.Rect content=(android.graphics.Rect)ClipboardExtras.call(node,"l",new Class<?>[]{android.graphics.Rect.class},rect);String text=ClipboardExtras.call(node,"n0").toString();android.text.TextPaint paint=(android.text.TextPaint)ClipboardExtras.call(node,"o0");paint.setColor(((Number)ClipboardExtras.call(node,"m0")).intValue());canvas.drawText(text,content.exactCenterX()-paint.measureText(text)/2,content.exactCenterY()-(paint.ascent()+paint.descent())/2,paint);return true;}catch(Exception e){return false;}}
- static void compact(View view,State state){ViewGroup.LayoutParams p=view.getLayoutParams();if(p==null)return;if(state.originalHeight<=0&&view.getHeight()>0)state.originalHeight=view.getHeight();int original=state.originalHeight;if(original<=0)return;int height=Math.max(ClipboardExtras.dp(view,40),original-ClipboardExtras.dp(view,4));if(p.height!=height){p.height=height;view.setLayoutParams(p);}}
- static void center(View scroll){try{
+ static void alignImage(View candidate,State state){if(states.get(candidate)!=state||state.imageCx<0)return;try{android.graphics.Rect r=new android.graphics.Rect(0,0,state.image.getWidth(),state.image.getHeight());((ViewGroup)candidate).offsetDescendantRectToMyCoords(state.image,r);state.image.setTranslationX(state.imageCx-r.centerX());alignClose(candidate,state);}catch(Exception ignored){}}
+ static void alignClose(View candidate,State state){if(state.close==null||state.centerY<0||state.image.getWidth()==0)return;try{android.graphics.Rect icon=new android.graphics.Rect(0,0,state.image.getWidth(),state.image.getHeight()),close=new android.graphics.Rect(0,0,state.close.getWidth(),state.close.getHeight());((ViewGroup)candidate).offsetDescendantRectToMyCoords(state.image,icon);((ViewGroup)candidate).offsetDescendantRectToMyCoords(state.close,close);state.close.setTranslationX(candidate.getWidth()-icon.centerX()-state.image.getTranslationX()-close.centerX());state.close.setTranslationY(icon.centerY()-close.centerY());}catch(Exception ignored){}}
+ static final class CloseCircle extends android.graphics.drawable.Drawable {
+  final android.graphics.Paint paint=new android.graphics.Paint(3);
+  public void draw(android.graphics.Canvas c){android.graphics.Rect r=getBounds();paint.setColor(0x22ffffff);c.drawCircle(r.exactCenterX(),r.exactCenterY(),Math.min(r.width(),r.height())/2f,paint);}
+  public void setAlpha(int a){paint.setAlpha(a);}public void setColorFilter(android.graphics.ColorFilter f){paint.setColorFilter(f);}public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+ }
+ static void center(View scroll,int start,int centerY){try{
   int height=0;
   List<?> children=(List<?>)ClipboardExtras.call(scroll,"getMChildSelfDrawViews");
   if(!children.isEmpty())height=(Integer)ClipboardExtras.call(children.get(0),"m");
   if(height<=0){Class<?> constants=Class.forName("vj.a");Object value=constants.getField("a").get(null);int units=(Integer)ClipboardExtras.call(value,"S0");height=(Integer)Class.forName("com.tencent.wetype.plugin.hld.utils.i3").getMethod("d0",int.class).invoke(null,units);}
   RelativeLayout.LayoutParams old=(RelativeLayout.LayoutParams)scroll.getLayoutParams();
-  int start=ClipboardExtras.dp(scroll,48);
-  if(old.height==height&&old.getMarginStart()==start&&old.getRule(RelativeLayout.CENTER_VERTICAL)!=0)return;
+  int top=centerY<0?0:Math.max(0,centerY-height/2);if(old.height==height&&old.getMarginStart()==start&&(centerY<0?old.getRule(RelativeLayout.CENTER_VERTICAL)!=0:old.getRule(RelativeLayout.ALIGN_PARENT_TOP)!=0&&old.topMargin==top))return;
   RelativeLayout.LayoutParams p=new RelativeLayout.LayoutParams(old);p.height=height;p.setMarginStart(start);
   for(int rule:new int[]{RelativeLayout.ALIGN_PARENT_TOP,RelativeLayout.ALIGN_PARENT_BOTTOM,RelativeLayout.ABOVE,RelativeLayout.BELOW,RelativeLayout.ALIGN_TOP,RelativeLayout.ALIGN_BOTTOM})p.removeRule(rule);
-  p.topMargin=p.bottomMargin=0;p.addRule(RelativeLayout.CENTER_VERTICAL);scroll.setLayoutParams(p);
+  p.removeRule(RelativeLayout.CENTER_VERTICAL);p.topMargin=top;p.bottomMargin=0;p.addRule(centerY<0?RelativeLayout.CENTER_VERTICAL:RelativeLayout.ALIGN_PARENT_TOP);scroll.setLayoutParams(p);
  }catch(Exception e){android.util.Log.e("VietType","Cannot center native candidates",e);}}
  public static void clearHostPreedit(View candidate){for(String getter:new String[]{"getStrikeTv","getPendingInputSuffixTv"})try{Object text=ClipboardExtras.call(candidate,getter);if(text instanceof TextView)((TextView)text).setText("");}catch(Exception ignored){}try{((View)ClipboardExtras.call(candidate,"getStrikeContainerRl")).setVisibility(View.GONE);}catch(Exception ignored){}}
  public static void tint(View candidate){try{View image=(View)ClipboardExtras.call(candidate,"getLogoIv");image.setAlpha(1);if(image instanceof ImageView){((ImageView)image).setImageAlpha(255);((ImageView)image).setColorFilter(android.graphics.Color.WHITE,android.graphics.PorterDuff.Mode.SRC_IN);}}catch(Exception ignored){}}
  public static void hide(View candidate){State state=states.remove(candidate);if(state==null)return;try{
-  if(state.candidateParams!=null&&state.originalHeight>0){state.candidateParams.height=state.originalHeight;candidate.setLayoutParams(state.candidateParams);}
+  state.image.removeOnLayoutChangeListener(state.imageLayout);try{((View)ClipboardExtras.call(candidate,"getNormalContainerRl")).removeOnLayoutChangeListener(state.imageLayout);}catch(Exception ignored){}state.image.setTranslationX(0);
+  if(state.close!=null){state.close.removeOnLayoutChangeListener(state.closeLayout);state.close.setTranslationX(0);state.close.setTranslationY(0);}
   state.scroll.removeOnLayoutChangeListener(state.layout);state.scroll.setLayoutParams(state.scrollParams);
   state.image.setLayoutParams(state.imageParams);((ViewGroup)state.logo.getParent()).removeView(state.logo);
   state.parent.addView(state.logo,Math.min(state.index,state.parent.getChildCount()),state.params);

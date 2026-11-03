@@ -400,6 +400,8 @@ public final class VietTypePatches {
                 gate(method(ctx,candidate,"p1","Ljava/lang/CharSequence;"),"invoke-static {}, " + EXT + "->active()Z");
                 gate(method(ctx,candidate,"q","[Lcom/tencent/wxhld/info/PendingInput;","Ljava/lang/CharSequence;","I","Z","Z"),"invoke-static {}, " + EXT + "->active()Z");
                 gate(method(ctx,candidate,"y0"),"invoke-static {}, " + EXT + "->onHostCandidateClear()Z");
+                MutableMethod toolbarTouch=method(ctx,candidate,"dispatchTouchEvent","Landroid/view/MotionEvent;");
+                insert(toolbarTouch,0,"invoke-static/range {p0 .. p1}, Lvn/honor/viettype/ToolbarSwipe;->touch(Landroid/view/View;Landroid/view/MotionEvent;)Z\nmove-result v0\nif-eqz v0, :buwin_toolbar_native\nconst/4 v0, 0x1\nreturn v0\n:buwin_toolbar_native\nnop");
                 MutableMethod spaceTouch=method(ctx,"Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/n;","onTouch","Landroid/view/View;","Landroid/view/MotionEvent;");
                 insert(spaceTouch,0,"invoke-static/range {p0 .. p2}, Lvn/honor/viettype/KeyGestures;->touch(Ljava/lang/Object;Landroid/view/View;Landroid/view/MotionEvent;)Z\nmove-result v0\nif-eqz v0, :buwin_normal_touch\nreturn v0\n:buwin_normal_touch\nnop");
                 insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/n;","draw","Landroid/graphics/Canvas;"),0,
@@ -501,7 +503,7 @@ public final class VietTypePatches {
                 // The host otherwise reuses app_bundles/buildin_<same host version>
                 // across updates. Give this bundle generation its own cache key.
                 insert(method(ctx, "Lcom/tencent/wetype/plugin/hld/reactnative/bundle/h;", "v"), 0,
-                    "const-string v0, \"buildin_buwin_3_3_0_024\"\nreturn-object v0");
+                    "const-string v0, \"buildin_buwin_3_3_0_025\"\nreturn-object v0");
 
                 insert(method(ctx, "Lcom/facebook/react/uimanager/k;", "setFlexDirection", "Ljava/lang/String;"), 0,
                     "invoke-static/range {p0 .. p1}, Lvn/honor/viettype/AdaptiveUi;->direction(Ljava/lang/Object;Ljava/lang/String;)V");

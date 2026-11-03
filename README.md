@@ -1,3 +1,11 @@
+# Cập nhật 0.2.5 — 03/11/2026
+
+- Giữ chiều cao thanh và vị trí/kích thước icon chức năng khi chuyển giữa công cụ và gợi ý. Căn giữa chữ gợi ý theo vị trí icon gốc; nút X có nền tròn và cùng trục với icon bên trái.
+- Thêm công tắc “Vuốt xuống để ẩn bàn phím” trong Hỗ trợ nhập liệu, mặc định bật. Chỉ nhận vuốt bắt đầu trên thanh công cụ; không áp dụng cho ô dịch/danh sách ngôn ngữ, giữ vuốt ngang để xem gợi ý. Hủy lần chạm trước khi ẩn để tránh kích hoạt nút.
+- Dịch khi nhập có ngôn ngữ nguồn bên trái, icon đổi chiều ở giữa, ngôn ngữ đích bên phải. Bấm để mở danh sách native ngay trong bàn phím; chọn lại cùng bên để thu gọn. Giữ 38 mã ngôn ngữ mà dịch vụ gốc định nghĩa. Khi đổi chiều từ Tự nhận diện, dùng tiếng Việt làm ngôn ngữ đích mặc định (tiếng Anh nếu đích cũ là tiếng Việt), không đưa mã tự nhận diện vào ngôn ngữ đích.
+- Đã cài và chụp bản kiểm tra trên giả lập: trạng thái công cụ/gợi ý, bộ chọn dịch và vuốt ẩn phím. Không cài hoặc xóa dữ liệu điện thoại thật.
+- Kiểm chứng: 73 kiểm thử đạt; Morphe --validate đạt; giữ nguyên 23.546 thân hàm Hermes. Không xác nhận mọi cặp dịch trực tuyến.
+
 # Cập nhật 0.2.4 — 03/11/2026
 
 - Bao gồm bản sửa ô nhập trống không tự hiện từ đã học, Enter thu nhỏ nhẹ, emoji tăng chiều rộng và giữ dấu chấm để chọn dấu câu.
