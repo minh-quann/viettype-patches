@@ -187,7 +187,7 @@ public final class Vietnamese {
         clear();
     }
 
-    public static void stop() { VietnameseVoice.cancel();SpaceCursor.cancel();
+    public static void stop() { suggestionHandler.removeCallbacks(refreshAfterTyping); VietnameseVoice.cancel();SpaceCursor.cancel();
         finish();
         current.clear();
         closeNativeCandidates();previousWord="";
@@ -218,20 +218,27 @@ public final class Vietnamese {
         }
     }
 
+    private static final android.os.Handler suggestionHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final Runnable refreshAfterTyping=Vietnamese::refresh;
     public static boolean type(String text) {
         InputConnection ic = connection();
         if (!active() || ic == null || text == null || text.isEmpty()) return false;
-        verify(ic);
         ic.beginBatchEdit();
         try {
             for (int i = 0; i < text.length(); i++) {
                 char c = text.charAt(i);
                 if (Character.isLetter(c) && Character.UnicodeBlock.of(c) != Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS) {
-                    int previous = rendered.length();
                     if (raw.length() >= 64) finish();
+                    int previous = rendered.length();
                     raw.append(c);
                     rendered = Telex.render(raw.toString());
-                    if (!ic.setComposingText(rendered, 1)) { clear(); return false; }
+                    if (!ic.setComposingText(rendered, 1)) {
+                        ic.finishComposingText();
+                        clear();
+                        if(!ic.commitText(String.valueOf(c),1))return i>0;
+                        if(expected>=0)expected++;
+                        continue;
+                    }
                     if (expected >= 0) expected += rendered.length() - previous;
                 } else {
                     if(raw.length()>0)remember(rendered);
@@ -244,8 +251,9 @@ public final class Vietnamese {
                 }
             }
         } finally { ic.endBatchEdit(); }
-        AutoCaps.update();
-        refresh();
+        AutoCaps.schedule();
+        suggestionHandler.removeCallbacks(refreshAfterTyping);
+        suggestionHandler.postDelayed(refreshAfterTyping,32);
         return true;
     }
 
