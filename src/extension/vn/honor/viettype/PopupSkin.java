@@ -5,7 +5,7 @@ public final class PopupSkin {
  static float keyRadius;static boolean letterKey;
  public static void captureKey(Object key){try{keyRadius=((Number)ClipboardExtras.call(key,"j")).floatValue();String text=(String)ClipboardExtras.call(key,"R");letterKey=text.length()==1&&Character.isLetter(text.charAt(0));}catch(Exception ignored){}}
  public static float corner(float original){return Math.max(original,keyRadius*1.35f);}
- public static boolean connected(Object popup,boolean original){try{String type=String.valueOf(ClipboardExtras.call(popup,"getFloatViewType"));if(letterKey&&(type.equals("SYMBOL")||type.equals("SYMBOL_SINGLE")||type.equals("SYMBOL_HOVER")))return true;}catch(Exception ignored){}return original;}
+ public static boolean connected(Object popup,boolean original){try{String type=String.valueOf(ClipboardExtras.call(popup,"getFloatViewType"));if(type.equals("SYMBOL")||type.equals("SYMBOL_SINGLE")||type.equals("SYMBOL_HOVER"))return false;}catch(Exception ignored){}return original;}
  static int color(View view,String name,int fallback){try{int resource=Class.forName("com.tencent.wetype.plugin.hld.o").getField(name).getInt(null);return (Integer)Class.forName("com.tencent.wetype.plugin.hld.utils.i3").getMethod("k",Context.class,int.class).invoke(null,view.getContext(),resource);}catch(Exception e){return fallback;}}
  static boolean dark(View view){return Color.luminance(color(view,"ime_key_text_color",(view.getResources().getConfiguration().uiMode&48)==32?-1:0xff202124))>.5;}
  static Context context(View view){return new android.view.ContextThemeWrapper(view.getContext(),dark(view)?android.R.style.Theme_DeviceDefault:android.R.style.Theme_DeviceDefault_Light);}
@@ -13,6 +13,12 @@ public final class PopupSkin {
  public static int actionWidth(Object popup){if(!(popup instanceof View))return 0;try{String type=String.valueOf(ClipboardExtras.call(popup,"getFloatViewType"));if(!type.equals("RECALL")&&!type.equals("CLEAR_ALL"))return 0;View view=(View)popup;Paint paint=new Paint(3);paint.setTextSize(15*view.getResources().getDisplayMetrics().scaledDensity);String label=type.equals("RECALL")?"Hoàn tác":"Xóa";return Math.max(ClipboardExtras.dp(view,96),(int)Math.ceil(paint.measureText(label))+ClipboardExtras.dp(view,52));}catch(Exception ignored){return 0;}}
  public static void fit(Object object){if(!(object instanceof View))return;View view=(View)object;if(!(view.getParent() instanceof View))return;try{String type=String.valueOf(ClipboardExtras.call(object,"getFloatViewType"));View parent=(View)view.getParent();boolean action=type.equals("RECALL")||type.equals("CLEAR_ALL");boolean preview=type.equals("SYMBOL_SINGLE")||type.equals("SYMBOL_HOVER");if(preview){view.setPivotX(view.getWidth()/2f);view.setPivotY(view.getHeight());view.setScaleX(.9f);view.setScaleY(.9f);}if(action){int margin=ClipboardExtras.dp(view,6);float x=Math.max(margin,Math.min(view.getLeft(),parent.getWidth()-view.getWidth()-margin));float y=Math.max(margin,Math.min(view.getTop(),parent.getHeight()-view.getHeight()-margin));view.setTranslationX(x-view.getLeft());view.setTranslationY(y-view.getTop());}}catch(Exception ignored){}}
  static float nativeRadius(View view){float radius=keyRadius>0?keyRadius:ClipboardExtras.dp(view,8);try{Class<?> q=Class.forName("com.tencent.wetype.plugin.hld.floatview.q");Object config=ClipboardExtras.call(q.getField("a").get(null),"t");radius=((Number)ClipboardExtras.call(config,"h")).floatValue();}catch(Exception ignored){}return radius;}
+ static Drawable rounded(View view){
+  android.graphics.drawable.GradientDrawable surface=new android.graphics.drawable.GradientDrawable();
+  surface.setColor(color(view,"ime_color_12",dark(view)?0xff666666:0xffeeeeee));
+  surface.setCornerRadius(Math.max(nativeRadius(view)*1.5f,ClipboardExtras.dp(view,16)));
+  return surface;
+ }
  static Drawable anchored(View view,int bodyHeight,float tip){int mode=view.getResources().getConfiguration().uiMode&48;return new Anchored(color(view,"ime_color_12",mode==32?0xff666666:0xffeeeeee),color(view,"ime_color_09",0x22666666),Math.max(nativeRadius(view)*1.5f,ClipboardExtras.dp(view,16)),bodyHeight,tip,ClipboardExtras.dp(view,9));}
  static final class Anchored extends Drawable {
   final int fill,stroke,body;final float radius,tip,half;final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);final Path shape=new Path();
