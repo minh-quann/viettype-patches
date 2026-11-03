@@ -53,7 +53,11 @@ public final class CandidateToolbar {
  public static void bindItem(Object holder,Object item){if(!Vietnamese.active())return;try{Object root=ClipboardExtras.call(holder,"b");View host=(View)ClipboardExtras.call(root,"t");boolean owned=false;for(State state:states.values())if(state.scroll==host){owned=true;break;}
   // Initial binding may precede toolbar.show; only the native association adapter uses kind 0.
   if(!owned&&((Number)ClipboardExtras.field(holder,"d")).intValue()!=0)return;
-  Object node=ClipboardExtras.call(root,"f",new Class<?>[]{int.class},ClipboardExtras.id("candidate_item_text"));String text=String.valueOf(item.getClass().getField("text").get(item));ClipboardExtras.call(node,"q0",new Class<?>[]{CharSequence.class},text);
+  Object node=ClipboardExtras.call(root,"f",new Class<?>[]{int.class},ClipboardExtras.id("candidate_item_text"));if(host!=null&&host.getWidth()>0){
+   int count=Vietnamese.candidateCount();
+   if(count>0){int width=(host.getWidth()-host.getPaddingLeft()-host.getPaddingRight())/count;if(width>0)ClipboardExtras.call(root,"V",new Class<?>[]{Integer.class,Integer.class},width,width);}
+  }
+  String text=String.valueOf(item.getClass().getField("text").get(item));ClipboardExtras.call(node,"q0",new Class<?>[]{CharSequence.class},text);
  }catch(Exception ignored){}}
  static void alignImage(View candidate,State state){if(states.get(candidate)!=state||state.imageCx<0)return;try{android.graphics.Rect r=new android.graphics.Rect(0,0,state.image.getWidth(),state.image.getHeight());((ViewGroup)candidate).offsetDescendantRectToMyCoords(state.image,r);state.image.setTranslationX(state.imageCx-r.centerX());alignClose(candidate,state);}catch(Exception ignored){}}
  static void alignClose(View candidate,State state){if(state.close==null||state.centerY<0||state.image.getWidth()==0)return;try{android.graphics.Rect icon=new android.graphics.Rect(0,0,state.image.getWidth(),state.image.getHeight()),close=new android.graphics.Rect(0,0,state.close.getWidth(),state.close.getHeight());((ViewGroup)candidate).offsetDescendantRectToMyCoords(state.image,icon);((ViewGroup)candidate).offsetDescendantRectToMyCoords(state.close,close);state.close.setTranslationX(candidate.getWidth()-icon.centerX()-state.image.getTranslationX()-close.centerX());state.close.setTranslationY(icon.centerY()-close.centerY());}catch(Exception ignored){}}

@@ -381,7 +381,10 @@ public final class Vietnamese {
         return words;
     }
 
+    private static int candidateCount;
+    static int candidateCount(){return candidateCount;}
     private static void showNativeCandidates(View cv, List<String> words) {
+        candidateCount=words.size();
         try {
             ArrayList<Object> list = new ArrayList<>();
             for (String word : words) {
