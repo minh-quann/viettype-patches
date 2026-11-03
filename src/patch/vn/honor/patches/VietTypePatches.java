@@ -434,6 +434,8 @@ public final class VietTypePatches {
                 insert(emojiOpen,emojiOpen.getImplementation().getInstructions().size()-1,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/EmojiOptions;->opened(Landroid/view/View;)V");
                 for(String draw:Arrays.asList("onDraw","dispatchDraw","onDrawForeground"))
                     gate(method(ctx,"Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/n;",draw,"Landroid/graphics/Canvas;"),"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/EmojiOptions;->hideKeys(Landroid/view/View;)Z");
+                for(String draw:Arrays.asList("onDraw","dispatchDraw"))
+                    gate(method(ctx,"Lcom/tencent/wetype/plugin/hld/candidate/ImeCandidateView;",draw,"Landroid/graphics/Canvas;"),"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/EmojiOptions;->hideKeys(Landroid/view/View;)Z");
                 MutableMethod emojiRow=method(ctx,"Lcom/tencent/wetype/plugin/hld/emoji/u;","d","Ldd/d;","I","Z");
                 insert(emojiRow,0,"invoke-static/range {p0 .. p3}, Lvn/honor/viettype/EmojiOptions;->prepare(Ljava/lang/Object;Ljava/lang/Object;IZ)Z\nmove-result p3");
                 for(int j=emojiRow.getImplementation().getInstructions().size()-1;j>=0;j--)if(emojiRow.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_VOID)
