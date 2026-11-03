@@ -367,11 +367,45 @@ public final class Vietnamese {
         CandidateToolbar.transition(view,()->showNativeCandidates(view,words));
     }
 
+    // Match the longest available context before falling back to a shorter one.
+    private static final String[][] NEXT_WORDS={
+        {"cách nào mà không","cần","phải","bị"},
+        {"có cách nào","để","khác","không"},
+        {"không cần","phải","dùng","thiết"},
+        {"không thể","nào","làm","dùng"},
+        {"cách nào","để","khác","mà"},
+        {"cách","nào","đây","làm"},
+        {"nào","để","khác","mà"},
+        {"mà","không","có","lại"},
+        {"không","cần","phải","thể"},
+        {"làm","sao","gì","việc"},
+        {"có","thể","cần","cách"},
+        {"muốn","biết","làm","tìm"},
+        {"tìm","hiểu","kiếm","cách"},
+        {"như","thế","vậy","sau"},
+        {"được","không","rồi","gì"}
+    };
+    static List<String> contextualPredictions(CharSequence before){
+        if(before==null||before.length()==0)return Collections.emptyList();
+        char last=before.charAt(before.length()-1);
+        if(last!=' '&&last!='\t')return Collections.emptyList();
+        String context=java.text.Normalizer.normalize(before,java.text.Normalizer.Form.NFC)
+            .toLowerCase(Locale.ROOT).trim().replaceAll("[ \t]+"," ");
+        String[] best=null;
+        for(String[] entry:NEXT_WORDS){
+            if(context.equals(entry[0])||context.endsWith(" "+entry[0])){
+                if(best==null||entry[0].length()>best[0].length())best=entry;
+            }
+        }
+        return best==null?Collections.emptyList():Arrays.asList(best).subList(1,best.length);
+    }
+
     private static List<String> suggestions(){
-        if(raw.length()==0&&(previousWord.isEmpty()||!NativeSettings.get("a3","O1",true)))return new ArrayList<>();
         if(raw.length()==0){
-            if("cách".equals(previousWord))return Arrays.asList("nào","đây","làm","dùng","khác","tốt");
-            return learnAllowed&&personal!=null?personal.predict(previousWord,5):new ArrayList<>();
+            if(!NativeSettings.get("a3","O1",true))return new ArrayList<>();
+            InputConnection input=connection();
+            CharSequence before=input==null?null:input.getTextBeforeCursor(256,0);
+            return contextualPredictions(before);
         }
         LinkedHashSet<String> ranked=new LinkedHashSet<>();
         if(raw.length()>0)ranked.add(rendered);
