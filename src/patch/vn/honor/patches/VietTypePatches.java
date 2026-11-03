@@ -147,6 +147,13 @@ public final class VietTypePatches {
         clipboardActivity.setAttribute("android:exported", "false");
         clipboardActivity.setAttribute("android:label", "Ảnh chụp trong bảng tạm");
         document.getElementsByTagName("application").item(0).appendChild(clipboardActivity);
+        Element nativeSettings=document.createElement("activity");
+        nativeSettings.setAttribute("android:name","vn.honor.viettype.NativeSettingsActivity");
+        nativeSettings.setAttribute("android:exported","false");
+        nativeSettings.setAttribute("android:label","Cài đặt bàn phím");
+        nativeSettings.setAttribute("android:screenOrientation","unspecified");
+        nativeSettings.setAttribute("android:configChanges","orientation|screenSize|keyboardHidden");
+        document.getElementsByTagName("application").item(0).appendChild(nativeSettings);
         Element queries = document.createElement("queries");
         Element intent = document.createElement("intent");
         Element action = document.createElement("action");
@@ -363,7 +370,7 @@ public final class VietTypePatches {
         try(Reader reader=new InputStreamReader(resource("viettype/translations.json"),StandardCharsets.UTF_8)){
             labels=new Gson().fromJson(reader,new TypeToken<Map<String,String>>(){}.getType());
         }catch(IOException e){throw new IllegalStateException(e);}
-        List<String> classes=new ArrayList<>();ctx.classDefForEach(c->{if(c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/customphrase/")||c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/translatingwhilewriting/")||c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/sms/")||c.getType().equals("Lcom/tencent/wetype/plugin/hld/utils/n1;"))classes.add(c.getType());return Unit.INSTANCE;});
+        List<String> classes=new ArrayList<>();ctx.classDefForEach(c->{if(c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/customphrase/")||c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/translatingwhilewriting/")||c.getType().startsWith("Lcom/tencent/wetype/plugin/hld/sms/")||c.getType().equals("Lcom/tencent/wetype/plugin/hld/utils/n1;")||c.getType().equals("Lcom/tencent/wetype/plugin/hld/candidate/q;"))classes.add(c.getType());return Unit.INSTANCE;});
         for(String type:classes)for(MutableMethod method:ctx.mutableClassDefBy(type).getMethods()){
             if(method.getImplementation()==null)continue;
             for(int i=method.getImplementation().getInstructions().size()-1;i>=0;i--){Instruction ins=method.getImplementation().getInstructions().get(i);
@@ -417,6 +424,10 @@ public final class VietTypePatches {
                     "invoke-static/range {p0 .. p1}, Lvn/honor/viettype/PopupSkin;->connected(Ljava/lang/Object;Z)Z\nmove-result p1");
                 MutableMethod nativeHit=method(ctx,"Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/j;","o0","I","I");
                 insert(nativeHit,0,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/NativeKeys;->ownedEmoji(Ljava/lang/Object;)Z\nmove-result v0\nif-eqz v0, :buwin_native_hit\nconst/4 v0, 0x0\nreturn v0\n:buwin_native_hit\nnop");
+                MutableMethod settingsCreate=method(ctx,"Lcom/tencent/wetype/plugin/hld/reactnative/activity/c;","onCreate","Landroid/os/Bundle;");
+                boolean nativeSettingsRouted=false;
+                for(int j=0;j<settingsCreate.getImplementation().getInstructions().size();j++){Opcode op=settingsCreate.getImplementation().getInstructions().get(j).getOpcode();if(op==Opcode.INVOKE_SUPER||op==Opcode.INVOKE_SUPER_RANGE){InstructionExtensions.INSTANCE.addInstructionsWithLabels(settingsCreate,j+1,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/NativeSettings;->redirect(Landroid/app/Activity;)Z\nmove-result v0\nif-eqz v0, :buwin_original_settings\nreturn-void",new app.morphe.patcher.util.smali.ExternalLabel("buwin_original_settings",settingsCreate.getImplementation().getInstructions().get(j+1)));nativeSettingsRouted=true;break;}}
+                if(!nativeSettingsRouted)throw new IllegalStateException("Settings lifecycle superclass changed");
                 MutableMethod settingsRoot=method(ctx,"Lcom/tencent/wetype/plugin/hld/reactnative/activity/c;","B0");
                 for(int j=settingsRoot.getImplementation().getInstructions().size()-1;j>=0;j--)if(settingsRoot.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_OBJECT){int reg=((OneRegisterInstruction)settingsRoot.getImplementation().getInstructions().get(j)).getRegisterA();insert(settingsRoot,j,"invoke-static {p0, v"+reg+"}, Lvn/honor/viettype/EmojiOptions;->settings(Landroid/app/Activity;Landroid/view/View;)Landroid/view/View;\nmove-result-object v"+reg+"\ninvoke-static {p0, v"+reg+"}, Lvn/honor/viettype/AutoCaps;->settings(Landroid/app/Activity;Landroid/view/View;)Landroid/view/View;\nmove-result-object v"+reg);}
                 MutableMethod emojiRow=method(ctx,"Lcom/tencent/wetype/plugin/hld/emoji/u;","d","Ldd/d;","I","Z");
@@ -505,7 +516,7 @@ public final class VietTypePatches {
                 // The host otherwise reuses app_bundles/buildin_<same host version>
                 // across updates. Give this bundle generation its own cache key.
                 insert(method(ctx, "Lcom/tencent/wetype/plugin/hld/reactnative/bundle/h;", "v"), 0,
-                    "const-string v0, \"buildin_buwin_3_3_0_026\"\nreturn-object v0");
+                    "const-string v0, \"buildin_buwin_3_3_0_027\"\nreturn-object v0");
 
                 insert(method(ctx, "Lcom/facebook/react/uimanager/k;", "setFlexDirection", "Ljava/lang/String;"), 0,
                     "invoke-static/range {p0 .. p1}, Lvn/honor/viettype/AdaptiveUi;->direction(Ljava/lang/Object;Ljava/lang/String;)V");
@@ -527,6 +538,10 @@ public final class VietTypePatches {
                 for (int i=clipboardToolbar.getImplementation().getInstructions().size()-1;i>=0;i--)
                     if (clipboardToolbar.getImplementation().getInstructions().get(i).getOpcode()==Opcode.RETURN_VOID)
                         insert(clipboardToolbar,i,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/ClipboardExtras;->toolbar(Ljava/lang/Object;)V");
+                insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/float/f;","q","Z"),0,"invoke-static {}, Lvn/honor/viettype/LandscapeLayout;->managed()Z\nmove-result v0\nif-eqz v0, :buwin_float_original\ninvoke-static/range {p0 .. p1}, Lvn/honor/viettype/LandscapeLayout;->apply(Ljava/lang/Object;Z)Z\nmove-result v0\nreturn v0\n:buwin_float_original\nnop");
+                insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/float/f;","j0","Z","Z","Ljava/lang/String;"),0,"invoke-static/range {p1 .. p2}, Lvn/honor/viettype/LandscapeLayout;->manual(ZZ)V");
+                MutableMethod recordClipboard=method(ctx,"Lcom/tencent/wetype/plugin/hld/dao/b;","b","Lcom/tencent/wetype/plugin/hld/clipboard/b0;");
+                insert(recordClipboard,0,"invoke-static/range {p1 .. p1}, Lvn/honor/viettype/ClipboardHistory;->recorded(Ljava/lang/Object;)V");
                 MutableMethod bindClipboard = method(ctx, "Lcom/tencent/wetype/plugin/hld/clipboard/y;", "i", "Lcom/tencent/wetype/plugin/hld/clipboard/b0;", "I", "I", "F", "I", "Z", "Z", "Lcom/tencent/wetype/plugin/hld/clipboard/r$a;");
                 for (int i=bindClipboard.getImplementation().getInstructions().size()-1;i>=0;i--)
                     if (bindClipboard.getImplementation().getInstructions().get(i).getOpcode()==Opcode.RETURN_VOID)

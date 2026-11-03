@@ -60,7 +60,7 @@ public final class VietnameseVoice {
         final int session = generation;
         try {
             recognizer = SpeechRecognizer.createSpeechRecognizer(service);
-            dialog = new AlertDialog.Builder(service)
+            dialog = new AlertDialog.Builder(PopupSkin.context(service.getWindow().getWindow().getDecorView()))
                 .setTitle("Nhập giọng nói tiếng Việt")
                 .setMessage("Đang kết nối micro…")
                 .setPositiveButton("Xong", (d, w) -> { if (recognizer != null) recognizer.stopListening(); })

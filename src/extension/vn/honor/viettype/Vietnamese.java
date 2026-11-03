@@ -79,7 +79,7 @@ public final class Vietnamese {
             ClassLoader cl = context.getClassLoader();
             Class<?> a3Class = Class.forName("com.tencent.wetype.plugin.hld.utils.a3", false, cl);
             Object a3Instance = a3Class.getField("a").get(null);
-            a3Class.getMethod("W3", boolean.class).invoke(a3Instance, true);
+            if(!context.getSharedPreferences("buwin_input_options",0).getBoolean("clipboard_choice_set",false))a3Class.getMethod("W3", boolean.class).invoke(a3Instance, true);
             a3Class.getMethod("t3", String.class, boolean.class).invoke(a3Instance, "ime_voice_input_long_click_trigger", false);
             a3Class.getMethod("t3", String.class, boolean.class).invoke(a3Instance, "ime_clipboard_if_show_in_candidate", true);
 
@@ -363,7 +363,7 @@ public final class Vietnamese {
     }
 
     private static List<String> suggestions(){
-        if(raw.length()==0&&previousWord.isEmpty())return new ArrayList<>();
+        if(raw.length()==0&&(previousWord.isEmpty()||!NativeSettings.get("a3","O1",true)))return new ArrayList<>();
         LinkedHashSet<String> ranked=new LinkedHashSet<>();
         if(raw.length()>0)ranked.add(rendered);
         if(learnAllowed&&personal!=null)ranked.addAll(personal.suggest(rendered,previousWord,7));

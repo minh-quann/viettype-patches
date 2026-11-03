@@ -42,6 +42,7 @@ public final class AdaptiveUi {
         });
     }
     private static void nativeLabels(android.view.View view) {
+        if (NativeSettings.TAG.equals(view.getTag()) || "buwin.clipboard.panel".equals(view.getTag())) return;
         // React views must be measured in Yoga, never resized behind its back.
         if (view.getClass().getName().startsWith("com.facebook.react.")) return;
         if (view instanceof android.widget.TextView && !(view instanceof android.widget.EditText)) {

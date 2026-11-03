@@ -37,7 +37,7 @@ public final class ScreenshotStore {
     }
    }
    List<JSONObject> sorted=new ArrayList<>();for(int i=0;i<records.length();i++)sorted.add(records.getJSONObject(i));Collections.sort(sorted,(a,b)->Long.compare(b.optLong("date"),a.optLong("date")));JSONArray kept=new JSONArray();int normal=0;for(JSONObject r:sorted){if(r.optBoolean("pinned")||normal++<50)kept.put(r);else new File(r.optString("path")).delete();}
-   write(file("index.json"),kept.toString());write(file("seen.json"),seen.toString());
+   write(file("index.json"),kept.toString());write(file("seen.json"),seen.toString());ClipboardPanel.changed();
   }catch(Exception e){android.util.Log.w("VietType","Screenshot import failed",e);}
  }
 }
