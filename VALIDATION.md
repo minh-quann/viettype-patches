@@ -1,3 +1,13 @@
+# Cập nhật 0.2.6 — 03/11/2026
+
+- Đã chụp màn hình điện thoại HONOR thật và xác nhận hàng gợi ý bị cắt ở mép dưới, từ đầu tiên còn nền tròn.
+- Sửa tầng vẽ native candidate_item_root: căn baseline theo chiều cao viewport thật thay vì tọa độ lồng của node chữ; bỏ toàn bộ nền đánh dấu từ, giữ khung cuộn/chạm chọn native. Không thu nhỏ font để che lỗi.
+- Gán nội dung đầy đủ vào node chữ khi bind để bộ đo native tính chiều rộng theo từ gốc, không theo span/rút gọn của bộ gõ Trung.
+- Kiểm chứng: 74 kiểm thử đạt, bao gồm raster các từ cách/nào/tưởng/được/quyền/ự ở cỡ chữ 100%, 130%, 160%; Morphe --validate đạt; 23.546 thân hàm Hermes giữ nguyên. Đã chụp bản sửa trên giả lập.
+- Chỉ đọc/chụp điện thoại thật; không cài đè hoặc xóa dữ liệu. Cần áp dụng MPP mới để thay bản đang chạy trên máy thật.
+
+SHA-256: `07af9b6604727172cf9c98e816b2f143b737efd5b071a60303bfc0b7f9a33f09`.
+
 # Cập nhật 0.2.5 — 03/11/2026
 
 - Giữ chiều cao thanh và vị trí/kích thước icon chức năng khi chuyển giữa công cụ và gợi ý. Căn giữa chữ gợi ý theo vị trí icon gốc; nút X có nền tròn và cùng trục với icon bên trái.

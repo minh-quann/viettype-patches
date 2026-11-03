@@ -431,7 +431,9 @@ public final class VietTypePatches {
                 gate(method(ctx,"Lcom/tencent/wetype/plugin/hld/translatingwhilewriting/k$m;","a","Lcom/tencent/wetype/plugin/hld/translatingwhilewriting/m;"),"invoke-static/range {p1 .. p1}, Lvn/honor/viettype/WorldTranslation;->select(Ljava/lang/Object;)Z");
                 MutableMethod guide=method(ctx,"Lrd/i;","k0","I","I","Ljava/util/Map;");
                 for(int j=guide.getImplementation().getInstructions().size()-1;j>=0;j--)if(guide.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_OBJECT){int reg=((OneRegisterInstruction)guide.getImplementation().getInstructions().get(j)).getRegisterA();insert(guide,j,"invoke-static {p1, v"+reg+"}, Lvn/honor/viettype/NativePanels;->guide(ILandroid/view/View;)V");}
-                gate(method(ctx,"Lcom/tencent/wetype/plugin/hld/candidate/selfdraw/selfview/i;","J","Landroid/content/Context;","Landroid/graphics/Canvas;","Landroid/graphics/Rect;"),"invoke-static/range {p0 .. p3}, Lvn/honor/viettype/CandidateToolbar;->drawText(Ljava/lang/Object;Landroid/content/Context;Landroid/graphics/Canvas;Landroid/graphics/Rect;)Z");
+                gate(method(ctx,"Lcom/tencent/wetype/plugin/hld/candidate/selfdraw/selfview/d;","P","Landroid/content/Context;","Landroid/graphics/Canvas;","Landroid/graphics/Rect;"),"invoke-static/range {p0 .. p3}, Lvn/honor/viettype/CandidateToolbar;->drawCandidate(Ljava/lang/Object;Landroid/content/Context;Landroid/graphics/Canvas;Landroid/graphics/Rect;)Z");
+                MutableMethod candidateBound=method(ctx,"Lcom/tencent/wetype/plugin/hld/candidate/o0;","h","Lcom/tencent/wetype/plugin/hld/candidate/b;","I","F","F","I","F","Z","Z","Z");
+                for(int j=candidateBound.getImplementation().getInstructions().size()-1;j>=0;j--)if(candidateBound.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_VOID)insert(candidateBound,j,"invoke-static/range {p0 .. p1}, Lvn/honor/viettype/CandidateToolbar;->bindItem(Ljava/lang/Object;Ljava/lang/Object;)V");
                 translateNativePhraseLabels(ctx);
                 MutableMethod phraseLayout=method(ctx,"Lcom/tencent/wetype/plugin/hld/customphrase/ImeCustomPhraseEditView;","s");
                 for(int j=phraseLayout.getImplementation().getInstructions().size()-1;j>=0;j--)if(phraseLayout.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_VOID)
@@ -503,7 +505,7 @@ public final class VietTypePatches {
                 // The host otherwise reuses app_bundles/buildin_<same host version>
                 // across updates. Give this bundle generation its own cache key.
                 insert(method(ctx, "Lcom/tencent/wetype/plugin/hld/reactnative/bundle/h;", "v"), 0,
-                    "const-string v0, \"buildin_buwin_3_3_0_025\"\nreturn-object v0");
+                    "const-string v0, \"buildin_buwin_3_3_0_026\"\nreturn-object v0");
 
                 insert(method(ctx, "Lcom/facebook/react/uimanager/k;", "setFlexDirection", "Ljava/lang/String;"), 0,
                     "invoke-static/range {p0 .. p1}, Lvn/honor/viettype/AdaptiveUi;->direction(Ljava/lang/Object;Ljava/lang/String;)V");
