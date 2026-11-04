@@ -5,7 +5,7 @@ public final class DefaultLayout {
  static Object preferences()throws Exception{return Class.forName("com.tencent.wetype.plugin.hld.utils.a3").getField("a").get(null);}
  static void configure(Object prefs,boolean force)throws Exception {
   boolean chosen=(Boolean)ClipboardExtras.call(prefs,"B",new Class<?>[]{String.class,boolean.class},"ime_has_choose_default_keyboard",false);
-  if(force||!chosen)ClipboardExtras.call(prefs,"v3",new Class<?>[]{int.class},1);
+  if(force||!chosen)ClipboardExtras.call(prefs,"v3",new Class<?>[]{int.class},100);
   ClipboardExtras.call(prefs,"A5",new Class<?>[]{boolean.class},false);
   ClipboardExtras.call(prefs,"J5",new Class<?>[]{boolean.class},false);
   ClipboardExtras.call(prefs,"t3",new Class<?>[]{String.class,boolean.class},"ime_has_choose_default_keyboard",true);

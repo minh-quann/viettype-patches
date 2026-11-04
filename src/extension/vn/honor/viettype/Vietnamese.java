@@ -25,6 +25,9 @@ public final class Vietnamese {
     private static boolean enabled = true, eligible = true, deleting, loading;
     private static volatile Lexicon lexicon;
     private static int expected = -1;
+    private static boolean hideUnderline, committedWord, rawEditor;
+    private static String spacedRaw = "", spacedWord = "";
+    private static int spacedEnd = -1;
     private static UserWords personal;
     private static boolean learnAllowed, publishing, closing, hostRefreshPosted;
     private static String previousWord="";
@@ -32,7 +35,7 @@ public final class Vietnamese {
     private static List<String> displayedWords=new ArrayList<>();
     static InputMethodService inputService(){return current.get();}
     private static void remember(String word){if(learnAllowed&&personal!=null){personal.learn(previousWord,word);previousWord=UserWords.clean(word);}}
-    public static boolean onHostCandidates(Object view){if(!active()||publishing)return false;if(view instanceof View)nativeCandidateView=new WeakReference<>((View)view);if(!hostRefreshPosted){hostRefreshPosted=true;InputMethodService service=current.get();if(service!=null)new android.os.Handler(service.getMainLooper()).post(()->{hostRefreshPosted=false;refresh();});}return true;}
+    public static boolean onHostCandidates(Object view){if(current.get()==null||publishing)return false;if(view instanceof View)nativeCandidateView=new WeakReference<>((View)view);if(!active())return true;if(!hostRefreshPosted){hostRefreshPosted=true;InputMethodService service=current.get();if(service!=null)new android.os.Handler(service.getMainLooper()).post(()->{hostRefreshPosted=false;refresh();});}return true;}
     public static boolean onHostCandidateClear(){return active()&&!publishing&&!closing;}
 
 
@@ -97,20 +100,23 @@ public final class Vietnamese {
         VietnameseVoice.attach(service);
         ClipboardExtras.attach(service);
         clear();
+        forgetSpacedWord();
+        hideUnderline = NativeSettings.option(service, "hide_composing_underline", true);
         AutoCaps.init(service);
         android.content.SharedPreferences prefs=service.getSharedPreferences("viettype",0);
-        if(prefs.getInt("input_model_version",0)<17)prefs.edit().putBoolean("enabled",true).putInt("input_model_version",17).apply();
+        if(prefs.getInt("input_model_version",0)<18)prefs.edit().putBoolean("enabled",true).putInt("input_model_version",18).apply();
         enabled=prefs.getBoolean("enabled",true);
         int type = info == null ? 0 : info.inputType;
         int variation = type & InputType.TYPE_MASK_VARIATION;
-        eligible = (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
+        rawEditor = info != null && (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_NULL;
+        eligible = rawEditor || ((type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
             && variation != InputType.TYPE_TEXT_VARIATION_PASSWORD
             && variation != InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
             && variation != InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
             && variation != InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             && variation != InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
-            && variation != InputType.TYPE_TEXT_VARIATION_URI;
-        learnAllowed=eligible&&(info==null||(info.imeOptions&EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)==0);
+            && variation != InputType.TYPE_TEXT_VARIATION_URI);
+        learnAllowed=eligible&&!rawEditor&&(info==null||(info.imeOptions&EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)==0);
         if(personal==null)personal=new UserWords(new java.io.File(service.getFilesDir(),"buwin-user-words.json"));
         previousWord="";displayedView=null;displayedWords=new ArrayList<>();
         expected = info == null ? -1 : info.initialSelEnd;
@@ -150,7 +156,6 @@ public final class Vietnamese {
     public static boolean active() { return current.get() != null && enabled && eligible; }
 
     public static void showInput() {
-        if (!active()) return;
         InputMethodService service = current.get();
         if (service == null) return;
         initClipboardSettings(service);
@@ -160,7 +165,7 @@ public final class Vietnamese {
             Class<?> layout = Class.forName("com.tencent.wetype.plugin.hld.keyboard.s", false, loader);
             Object instance = manager.getField("a").get(null);
             int type = (Integer) manager.getMethod("o0").invoke(instance);
-            if (type < 100) {
+            if (type >= 0 && type < 100) {
                 Object english = null;for(Object value:layout.getEnumConstants())if(((Enum<?>)value).name().equals("EnglishQwerty")){english=value;break;}if(english==null)throw new NoSuchFieldException("EnglishQwerty enum value");
                 manager.getMethod("b3", layout, android.os.Bundle.class).invoke(instance, english, null);
             }
@@ -179,11 +184,12 @@ public final class Vietnamese {
         return inline != null ? inline : s == null ? null : s.getCurrentInputConnection();
     }
 
-    private static void clear() { raw.setLength(0); rendered = ""; deleting = false; }
+    private static void clear() { raw.setLength(0); rendered = ""; deleting = false; committedWord = false; }
 
     public static void finish() {
         InputConnection ic = connection();
-        if (ic != null && raw.length() > 0) ic.finishComposingText();
+        if (ic != null && raw.length() > 0 && !committedWord) ic.finishComposingText();
+        forgetSpacedWord();
         clear();
     }
 
@@ -195,15 +201,71 @@ public final class Vietnamese {
     }
 
     public static void selection(int oldStart, int oldEnd, int start, int end, int composingStart, int composingEnd) {
-        AutoCaps.update();
+        AutoCaps.schedule();
+        if (start < 0 || end < 0) return;
         if (raw.length() == 0) { expected = end; if(start==0&&end==0){previousWord="";refresh();} return; }
+        if (start == end && committedWord && expected >= 0 && end != expected && oldEnd != expected) {
+            // The editor can report an older commit after a newer key has already been sent.
+            return;
+        }
         if (start != end || (end != expected && end != composingEnd)) { finish(); previousWord="";expected = end; refresh(); }
+    }
+
+    private static boolean matchesEditor(InputConnection ic, String word) {
+        CharSequence before = ic.getTextBeforeCursor(word.length(), 0);
+        return before == null ? rawEditor : word.contentEquals(before);
     }
 
     private static void verify(InputConnection ic) {
         if (raw.length() == 0) return;
-        CharSequence before = ic.getTextBeforeCursor(rendered.length(), 0);
-        if (before == null || !rendered.contentEquals(before)) { ic.finishComposingText(); clear(); }
+        if (!matchesEditor(ic, rendered)) {
+            if (!committedWord) ic.finishComposingText();
+            clear();
+        }
+    }
+
+    private static void forgetSpacedWord() {
+        spacedRaw = spacedWord = "";
+        spacedEnd = -1;
+    }
+
+    private static boolean writeWord(InputConnection ic, String previous) {
+        if (!committedWord) return ic.setComposingText(rendered, 1);
+        if (rendered.startsWith(previous)) {
+            String suffix = rendered.substring(previous.length());
+            return suffix.isEmpty() || commitText(ic, suffix);
+        }
+        if (!ic.deleteSurroundingText(previous.length(), 0)) {
+            if (!rawEditor) return false;
+            for (int i = 0; i < previous.length(); i++)
+                if (!sendDelete(ic)) return false;
+        }
+        return rendered.isEmpty() || commitText(ic, rendered);
+    }
+
+    private static boolean commitText(InputConnection ic, String text) {
+        if (ic.commitText(text, 1)) return true;
+        if (!rawEditor) return false;
+        android.view.KeyEvent[] keys = android.view.KeyCharacterMap
+            .load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(text.toCharArray());
+        if (keys == null) return ic.sendKeyEvent(new android.view.KeyEvent(android.os.SystemClock.uptimeMillis(), text,
+            android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0));
+        boolean handled = true;
+        for (android.view.KeyEvent key : keys) handled &= ic.sendKeyEvent(key);
+        return handled;
+    }
+
+    private static void deleteKey(InputConnection ic) {
+        if (!ic.deleteSurroundingTextInCodePoints(1, 0) && rawEditor) sendDelete(ic);
+    }
+
+    private static boolean sendDelete(InputConnection ic) {
+        long now = android.os.SystemClock.uptimeMillis();
+        boolean down = ic.sendKeyEvent(new android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN,
+            android.view.KeyEvent.KEYCODE_DEL, 0));
+        boolean up = ic.sendKeyEvent(new android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP,
+            android.view.KeyEvent.KEYCODE_DEL, 0));
+        return down && up;
     }
 
     public static boolean press(Object key) {
@@ -223,31 +285,47 @@ public final class Vietnamese {
     public static boolean type(String text) {
         InputConnection ic = connection();
         if (!active() || ic == null || text == null || text.isEmpty()) return false;
+        forgetSpacedWord();
         ic.beginBatchEdit();
         try {
             for (int i = 0; i < text.length(); i++) {
                 char c = text.charAt(i);
                 if (Character.isLetter(c) && Character.UnicodeBlock.of(c) != Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS) {
                     if (raw.length() >= 64) finish();
-                    int previous = rendered.length();
+                    if (raw.length() == 0) committedWord = hideUnderline || rawEditor;
+                    String previous = rendered;
                     raw.append(c);
                     rendered = Telex.render(raw.toString());
-                    if (!ic.setComposingText(rendered, 1)) {
+                    if (committedWord && !rendered.startsWith(previous) && !matchesEditor(ic, previous)) {
+                        raw.setLength(0);
+                        raw.append(c);
+                        previous = "";
+                        rendered = Telex.render(raw.toString());
+                        expected = -1;
+                    }
+                    if (!writeWord(ic, previous)) {
                         ic.finishComposingText();
                         clear();
-                        if(!ic.commitText(String.valueOf(c),1))return i>0;
+                        if(!commitText(ic,String.valueOf(c)))return i>0;
                         if(expected>=0)expected++;
                         continue;
                     }
-                    if (expected >= 0) expected += rendered.length() - previous;
+                    if (expected >= 0) expected += rendered.length() - previous.length();
                 } else {
+                    String resumeRaw = c == ' ' ? raw.toString() : "";
+                    String resumeWord = c == ' ' ? rendered : "";
                     if(raw.length()>0)remember(rendered);
                     finish();
                     if(!Character.isWhitespace(c))previousWord="";
                     String value = String.valueOf(c);
                     if (Character.isHighSurrogate(c) && i + 1 < text.length()) value += text.charAt(++i);
-                    ic.commitText(value, 1);
+                    boolean written = commitText(ic, value);
                     if (expected >= 0) expected += value.length();
+                    if (written && !resumeRaw.isEmpty()) {
+                        spacedRaw = resumeRaw;
+                        spacedWord = resumeWord;
+                        spacedEnd = expected;
+                    }
                 }
             }
         } finally { ic.endBatchEdit(); }
@@ -262,16 +340,35 @@ public final class Vietnamese {
         if (ic == null) return;
         verify(ic);
         if (raw.length() > 0) {
-            int previous = rendered.length();
+            String previous = rendered;
             raw.setLength(raw.length() - 1);
             rendered = Telex.render(raw.toString());
-            ic.setComposingText(rendered, 1);
-            if (raw.length() == 0) ic.finishComposingText();
-            if (expected >= 0) expected += rendered.length() - previous;
+            ic.beginBatchEdit();
+            try {
+                if (!writeWord(ic, previous)) { clear(); return; }
+                if (raw.length() == 0 && !committedWord) ic.finishComposingText();
+            } finally { ic.endBatchEdit(); }
+            if (expected >= 0) expected += rendered.length() - previous.length();
         } else {
             CharSequence selected = ic.getSelectedText(0);
             if (selected != null && selected.length() > 0) ic.commitText("", 1);
-            else ic.deleteSurroundingTextInCodePoints(1, 0);
+            else if (!spacedRaw.isEmpty() && expected == spacedEnd) {
+                String suffix = spacedWord + " ";
+                CharSequence before = ic.getTextBeforeCursor(suffix.length(), 0);
+                if (suffix.contentEquals(before == null ? "" : before)
+                        && ic.deleteSurroundingTextInCodePoints(1, 0)) {
+                    raw.append(spacedRaw);
+                    rendered = spacedWord;
+                    committedWord = true;
+                    if (expected >= 0) expected--;
+                    forgetSpacedWord();
+                    AutoCaps.update();
+                    refresh();
+                    return;
+                }
+                deleteKey(ic);
+            } else deleteKey(ic);
+            forgetSpacedWord();
             expected = -1;
         }
         AutoCaps.update();
@@ -281,6 +378,17 @@ public final class Vietnamese {
     public static boolean doubleSpace(Object key){if(!active()||connection()==null||key==null)return false;try{if(((Number)ClipboardExtras.call(key,"e0")).intValue()!=6)return false;}catch(Exception e){return false;}InputConnection ic=connection();CharSequence before=ic.getTextBeforeCursor(4,0);if(before!=null&&before.length()>=2&&before.charAt(before.length()-1)==' '){int previous=Character.codePointBefore(before,before.length()-1);if(Character.isLetterOrDigit(previous)||previous=='"'||previous==')'||previous=='\''||previous==0x201d){finish();ic.beginBatchEdit();try{ic.deleteSurroundingText(1,0);ic.commitText(". ",1);}finally{ic.endBatchEdit();}previousWord="";expected=-1;AutoCaps.update();refresh();return true;}}return type(" ");}
 
     public static boolean function(int code, Object payload) {
+        if (code == 8 && eligible && current.get() != null) { // Language switch
+            finish();
+            enabled = !enabled;
+            InputMethodService s = current.get();
+            if (s != null) {
+                s.getSharedPreferences("viettype", 0).edit().putBoolean("enabled", enabled).apply();
+                Toast.makeText(s, enabled ? "Tiếng Việt (Telex)" : "English", Toast.LENGTH_SHORT).show();
+            }
+            refresh();
+            return true;
+        }
         if (!active() || connection() == null) return false;
         if (code == 1) { // Backspace
             String phase = "";
@@ -292,17 +400,6 @@ public final class Vietnamese {
         }
         deleting = false;
         if (code == 6) return type(" ");
-        if (code == 8) { // Language switch
-            finish();
-            enabled = !enabled;
-            InputMethodService s = current.get();
-            if (s != null) {
-                s.getSharedPreferences("viettype", 0).edit().putBoolean("enabled", enabled).apply();
-                Toast.makeText(s, enabled ? "Tiếng Việt (Telex)" : "English", Toast.LENGTH_SHORT).show();
-            }
-            refresh();
-            return true;
-        }
         if (code == 2) { // Enter
             finish();
             InputMethodService s = current.get();
@@ -311,7 +408,7 @@ public final class Vietnamese {
             if (info != null && (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) == 0
                 && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED)
                 connection().performEditorAction(action);
-            else connection().commitText("\n", 1);
+            else commitText(connection(), "\n");
             return true;
         }
         if (code != 9) finish(); // Shift
@@ -489,7 +586,11 @@ public final class Vietnamese {
         if (!active() || ic == null) return;
         verify(ic);
         remember(word);
-        ic.commitText(word + " ", 1);
+        ic.beginBatchEdit();
+        try {
+            if (committedWord && !ic.deleteSurroundingText(rendered.length(), 0)) return;
+            ic.commitText(word + " ", 1);
+        } finally { ic.endBatchEdit(); }
         ic.finishComposingText();
         clear();
         expected = -1;

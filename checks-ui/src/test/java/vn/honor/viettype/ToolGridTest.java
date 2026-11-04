@@ -12,4 +12,26 @@ public class ToolGridTest {
   assertNotNull(text.getLayout());int lines=text.getLayout().getLineCount();assertTrue(name,lines<=2);assertEquals(name,ToolGrid.shortName(name).length(),text.getLayout().getLineEnd(lines-1));assertTrue(name,text.getLayout().getLineBottom(lines-1)+text.getCompoundPaddingTop()+text.getCompoundPaddingBottom()<=h);
  }}
  @Test public void relayoutIsStableAndKeepsAction(){TextView text=new TextView(RuntimeEnvironment.getApplication());text.setLayoutParams(new LinearLayout.LayoutParams(70,20));final boolean[] click={false};text.setOnClickListener(v->click[0]=true);ToolGrid.fitLabel(text);ViewGroup.LayoutParams params=text.getLayoutParams();ToolGrid.fitLabel(text);assertSame(params,text.getLayoutParams());text.performClick();assertTrue(click[0]);assertEquals(2,text.getMaxLines());}
+
+ static final class SavedToolbar {
+  private final java.util.List<Integer> tools;
+  SavedToolbar(java.util.List<Integer> tools){this.tools=java.util.List.copyOf(tools);}
+  public java.util.List<Integer> getToolsList(){return tools;}
+  public Builder toBuilder(){return new Builder(tools);}
+  static final class Builder {
+   private final java.util.List<Integer> tools;
+   Builder(java.util.List<Integer> tools){this.tools=new java.util.ArrayList<>(tools);}
+   public void clearTools(){tools.clear();}
+   public void addAllTools(Iterable<Integer> values){values.forEach(tools::add);}
+   public SavedToolbar build(){return new SavedToolbar(tools);}
+  }
+ }
+
+ @Test public void previouslyPinnedAiToolsAreRemovedWithoutChangingOtherToolOrder(){
+  SavedToolbar saved=new SavedToolbar(java.util.List.of(4,1048576,32,67108864,8));
+  SavedToolbar cleaned=(SavedToolbar)ToolGrid.filterAiToolbarConfig(saved);
+  assertEquals(java.util.List.of(4,32,8),cleaned.getToolsList());
+  assertSame(cleaned,ToolGrid.filterAiToolbarConfig(cleaned));
+  assertEquals(5,saved.getToolsList().size());
+ }
 }

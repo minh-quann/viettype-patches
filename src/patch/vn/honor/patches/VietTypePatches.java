@@ -67,10 +67,6 @@ public final class VietTypePatches {
         "editwordt9.bin", "wkvc2e.bin", "rsd.bin", "cell_dict.sc.zh",
         "cell_dict.ssrc.zh", "wwkvc2e.bin", "ln2py.bin");
     private static final List<String> EXTRA_REMOVED_FILES = List.of(
-        "lib/arm64-v8a/libtensorflowlite_c.so",
-        "lib/armeabi-v7a/libtensorflowlite_c.so",
-        "lib/x86/libtensorflowlite_c.so",
-        "lib/x86_64/libtensorflowlite_c.so",
         "res/raw/model_16k_20210121_iter07.bin",
         "res/raw/configure_16k_20221221_online.json");
     private static final String DICTIONARY_ROOT = "assets/config/beta/";
@@ -102,6 +98,50 @@ public final class VietTypePatches {
         } catch (Exception ignored) {}
     }
 
+    private static void patchNativeLibrariesFor16Kb(ResourcePatchContext ctx) {
+        try {
+            List<String> entries = ctx.listApkEntries("");
+            for (String entry : entries) {
+                if (entry.endsWith(".so")) {
+                    try {
+                        File so = ctx.get(entry, true);
+                        if (so != null && so.isFile()) {
+                            patchElfFor16Kb(so);
+                        }
+                    } catch (Exception ignored) {}
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static void patchElfFor16Kb(File soFile) {
+        if (!soFile.isFile() || soFile.length() < 64) return;
+        try (RandomAccessFile raf = new RandomAccessFile(soFile, "rw")) {
+            byte[] magic = new byte[4];
+            raf.readFully(magic);
+            if (magic[0] != 0x7f || magic[1] != 'E' || magic[2] != 'L' || magic[3] != 'F') return;
+            byte elfClass = raf.readByte();
+            if (elfClass != 2) return; // 64-bit ELF only
+
+            raf.seek(32);
+            long e_phoff = Long.reverseBytes(raf.readLong());
+            raf.seek(54);
+            int e_phentsize = Short.reverseBytes(raf.readShort()) & 0xffff;
+            raf.seek(56);
+            int e_phnum = Short.reverseBytes(raf.readShort()) & 0xffff;
+
+            for (int i = 0; i < e_phnum; i++) {
+                long phOffset = e_phoff + (long) i * e_phentsize;
+                raf.seek(phOffset);
+                int p_type = Integer.reverseBytes(raf.readInt());
+                if (p_type == 0x6474e552) { // PT_GNU_RELRO
+                    raf.seek(phOffset);
+                    raf.writeInt(0); // Set to PT_NULL
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
     public static final ResourcePatch vietnameseResources = PatchKt.resourcePatch(
         "Việt hóa BuWin Keyboard", "Dịch tài nguyên Android, nhãn bàn phím và bundle React Native sang tiếng Việt.", true, b -> {
             b.compatibleWith(target());
@@ -122,6 +162,7 @@ public final class VietTypePatches {
                     translateJsonFiles(keyboards, map);
                     brandManifest(ctx.get("AndroidManifest.xml", true));
                     removeUnusedNativePayloads(ctx);
+                    patchNativeLibrariesFor16Kb(ctx);
                     for (String bundle : Arrays.asList("feedback", "general", "setup", "platform"))
                         copy(ctx, "hermes/" + bundle + ".hbc", "assets/" + bundle + ".hbc");
                     try(Reader localized=new InputStreamReader(resource("localized/index.json"),StandardCharsets.UTF_8)){List<String> paths=new Gson().fromJson(localized,new TypeToken<List<String>>(){}.getType());for(String path:paths)copy(ctx,"localized/"+path,path);}

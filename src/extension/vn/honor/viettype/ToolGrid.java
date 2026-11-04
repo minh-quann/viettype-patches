@@ -2,6 +2,43 @@ package vn.honor.viettype;
 import android.view.*;import android.widget.*;import android.os.Build;import android.util.TypedValue;
 /** Fit two Vietnamese label lines inside the host's fixed tool tiles. */
 public final class ToolGrid {
+ static boolean aiTool(int id){
+  switch(id){
+   case 16: case 512: case 1024: case 2048: case 131072: case 1048576: case 33554432: case 67108864:
+   case 2131297385: case 2131297399: case 2131297403: case 2131297405: case 2131297407: case 2131297408:
+   case 2131297409: case 2131297410: case 2131297422:
+    return true;
+   default: return false;
+  }
+ }
+ public static void removeAiTools(java.util.List<?> tools){
+  tools.removeIf(tool->{
+   try{return aiTool(tool instanceof Integer?(Integer)tool:((Number)ClipboardExtras.call(tool,"c")).intValue());}
+   catch(Exception e){return false;}
+  });
+ }
+ public static void removeAiToolbarItems(Object result){
+  try{
+   removeAiTools((java.util.List<?>)ClipboardExtras.call(result,"j"));
+   ((java.util.Map<?,?>)ClipboardExtras.call(result,"o")).keySet().removeIf(key->key instanceof Integer&&aiTool((Integer)key));
+  }
+  catch(Exception e){android.util.Log.w("VietType","Cannot filter AI toolbar",e);}
+ }
+ public static Object filterAiToolbarConfig(Object config){
+  try{
+   java.util.List<?> saved=(java.util.List<?>)ClipboardExtras.call(config,"getToolsList");
+   java.util.List<Object> tools=new java.util.ArrayList<>(saved);
+   removeAiTools(tools);
+   if(tools.size()==saved.size())return config;
+   Object builder=ClipboardExtras.call(config,"toBuilder");
+   ClipboardExtras.call(builder,"clearTools");
+   ClipboardExtras.call(builder,"addAllTools",new Class<?>[]{Iterable.class},tools);
+   return ClipboardExtras.call(builder,"build");
+  }catch(Exception e){
+   android.util.Log.w("VietType","Cannot filter pinned AI tools",e);
+   return config;
+  }
+ }
  public static void fit(View tile){TextView label;View icon;try{label=(TextView)ClipboardExtras.call(tile,"getTextTv");icon=(View)ClipboardExtras.call(tile,"getIconIv");}catch(Exception ignored){return;}fitParts(tile,label,icon);}
  public static void fitModel(Object model){try{View tile=(View)ClipboardExtras.call(model,"d");fitParts(tile,(TextView)tile.findViewById(2),tile.findViewById(1));}catch(Exception e){android.util.Log.e("VietType","Cannot fit native tool tile",e);}}
  static void fitParts(View tile,TextView label,View icon){if(label==null||icon==null||!(tile instanceof ViewGroup))return;FrameLayout frame=tile.findViewById(0x7e071011);if(frame==null){frame=new FrameLayout(tile.getContext());frame.setId(0x7e071011);tile.getViewTreeObserver().addOnPreDrawListener(()->{android.graphics.drawable.Drawable bg=tile.getBackground();if(bg!=null&&!(bg instanceof CircleBackground))tile.setBackground(new CircleBackground(bg,ClipboardExtras.dp(tile,44)));return true;});((ViewGroup)icon.getParent()).removeView(icon);((ViewGroup)label.getParent()).removeView(label);frame.addView(icon,new FrameLayout.LayoutParams(ClipboardExtras.dp(tile,30),ClipboardExtras.dp(tile,30),Gravity.TOP|Gravity.CENTER_HORIZONTAL));frame.addView(label,new FrameLayout.LayoutParams(-1,ClipboardExtras.dp(tile,32),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));((ViewGroup)tile).addView(frame,new ViewGroup.LayoutParams(-1,-1));}fitLabel(label);FrameLayout.LayoutParams labelParams=(FrameLayout.LayoutParams)label.getLayoutParams();labelParams.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;labelParams.topMargin=ClipboardExtras.dp(tile,46);labelParams.height=ViewGroup.LayoutParams.MATCH_PARENT;label.setLayoutParams(labelParams);tile.setMinimumHeight(ClipboardExtras.dp(tile,84));icon.setPadding(0,0,0,0);if(icon instanceof ImageView)((ImageView)icon).setScaleType(ImageView.ScaleType.FIT_CENTER);size(icon,ClipboardExtras.dp(tile,30),ClipboardExtras.dp(tile,30),ClipboardExtras.dp(tile,7),0,0);}

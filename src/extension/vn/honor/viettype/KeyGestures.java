@@ -8,14 +8,62 @@ public final class KeyGestures {
  static final Runnable hold=()->{View view=owner.get();if(view==null||input==null||kind==3)return;takeOver(view);if(kind==1)Vietnamese.finish();owned=true;lastX=originX;lastY=originY;view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);if(kind==2)try{popup=new AccentPopup(view,letter,bounds);}catch(RuntimeException e){android.util.Log.e("VietType","Cannot open Vietnamese accents",e);cancel();}};
  static Rect keyRect(Object key)throws Exception{Object r=ClipboardExtras.call(key,"t");if(r instanceof Rect)return new Rect((Rect)r);if(r instanceof RectF){Rect out=new Rect();((RectF)r).roundOut(out);return out;}return new Rect();}
  static Object key(Object keyboard,String id)throws Exception{return ClipboardExtras.call(keyboard,"s1",new Class<?>[]{String.class,boolean.class},id,false);}
+ static boolean contains(Object key,float x,float y)throws Exception{
+  if(key==null)return false;
+  Object rect=ClipboardExtras.call(key,"t");
+  if(rect instanceof Rect)return ((Rect)rect).contains((int)x,(int)y);
+  return rect instanceof RectF&&keyRect(key).contains((int)x,(int)y);
+ }
+ static void findAccent(Object keyboard,String id,float x,float y,boolean vietnamese)throws Exception{
+  Object key=key(keyboard,id);
+  if(!contains(key,x,y))return;
+  String label=(String)ClipboardExtras.call(key,"R");
+  if(label.length()!=1||(!vietnamese&&!label.equals("."))||AccentPopup.variants(label.charAt(0)).isEmpty())return;
+  kind=2;
+  PopupSkin.captureKey(key);
+  letter=label.charAt(0);
+  bounds=keyRect(key);
+ }
  public static boolean touch(Object keyboard,View touched,MotionEvent event){if(forwarding||!(keyboard instanceof View)||event==null)return false;View view=(View)keyboard;int action=event.getActionMasked();
-  if(action==MotionEvent.ACTION_DOWN){cancel();if(Vietnamese.inputService()==null)return false;input=Vietnamese.inputService().getCurrentInputConnection();if(input==null)return false;
+  if(RollingKeys.touch(view,touched,event))return true;
+  if(action==MotionEvent.ACTION_DOWN){
+   if(kind!=0)cancel();
+   float x=event.getX(),y=event.getY();
    try{
-    Object found=key(keyboard,"buwin_emoji");Rect rect=found==null?new Rect():keyRect(found);if(rect.contains((int)event.getX(),(int)event.getY())){kind=3;owned=true;bounds=rect;}
-    else {found=key(keyboard,"space");rect=found==null?new Rect():keyRect(found);if(rect.contains((int)event.getX(),(int)event.getY())){kind=1;bounds=rect;}
-     else {java.util.List<String> ids=new java.util.ArrayList<>(java.util.Arrays.asList("chSwitch","enSwitch"));String[] nativeIds=(String[])ClipboardExtras.call(keyboard,"getKeyIdsForLayoutInfo");if(nativeIds!=null)ids.addAll(java.util.Arrays.asList(nativeIds));for(String id:ids){found=key(keyboard,id);if(found==null)continue;String label=(String)ClipboardExtras.call(found,"R");if(label.length()!=1||AccentPopup.variants(label.charAt(0)).isEmpty()||(!Vietnamese.active()&&!label.equals(".")))continue;rect=keyRect(found);if(rect.contains((int)event.getX(),(int)event.getY())){kind=2;PopupSkin.captureKey(found);letter=label.charAt(0);bounds=rect;break;}}}}
+    Object emoji=key(keyboard,"buwin_emoji");
+    Object space=key(keyboard,"space");
+    if(contains(emoji,x,y)){
+     kind=3;
+     bounds=keyRect(emoji);
+    }else{
+     lastTypingTouch=SystemClock.uptimeMillis();
+     if(contains(space,x,y))kind=1;
+     else{
+      boolean vietnamese=Vietnamese.active();
+      findAccent(keyboard,"chSwitch",x,y,vietnamese);
+      if(kind==0)findAccent(keyboard,"enSwitch",x,y,vietnamese);
+      if(kind==0){
+       String[] ids=(String[])ClipboardExtras.call(keyboard,"getKeyIdsForLayoutInfo");
+       if(ids!=null)for(String id:ids){
+        findAccent(keyboard,id,x,y,vietnamese);
+        if(kind!=0)break;
+       }
+      }
+     }
+    }
    }catch(Exception e){cancel();return false;}
-   if(kind!=3)lastTypingTouch=SystemClock.uptimeMillis();if(kind==0){cancel();return false;}owner=new WeakReference<>(view);pointer=event.getPointerId(0);valid=kind!=3||SystemClock.uptimeMillis()-lastTypingTouch>=120;originX=lastX=event.getX();originY=lastY=event.getY();if(!owned)main.postDelayed(hold,kind==1?450:400);return owned;
+   if(kind==0)return false;
+   android.inputmethodservice.InputMethodService service=Vietnamese.inputService();
+   input=service==null?null:service.getCurrentInputConnection();
+   if(input==null){cancel();return false;}
+   owned=kind==3;
+   owner=new WeakReference<>(view);
+   pointer=event.getPointerId(0);
+   valid=kind!=3||SystemClock.uptimeMillis()-lastTypingTouch>=120;
+   originX=lastX=x;
+   originY=lastY=y;
+   if(!owned)main.postDelayed(hold,kind==1?450:400);
+   return owned;
   }
   if(owner.get()!=view)return false;
   if(!owned){if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL||event.getPointerCount()>1){cancel();return false;}if(action==MotionEvent.ACTION_MOVE){float slop=ViewConfiguration.get(view.getContext()).getScaledTouchSlop();if(Math.abs(event.getX()-originX)>slop||Math.abs(event.getY()-originY)>slop)cancel();}return false;}
