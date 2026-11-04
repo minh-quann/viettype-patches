@@ -738,12 +738,6 @@ public final class VietTypePatches {
                 gate(method(ctx, keyListener, "O", "I", "Ljava/lang/Object;"),
                     "invoke-static/range {p1 .. p2}, " + EXT + "->function(ILjava/lang/Object;)Z");
 
-                String mainSettings = "Lcom/tencent/wetype/plugin/hld/reactnative/activity/ImeMainSettingActivity;";
-                insert(method(ctx, mainSettings, "onResume"), 0,
-                    "invoke-static/range {p0 .. p0}, Lvn/honor/viettype/GlassSettingsEntry;->attach(Landroid/app/Activity;)V");
-                String simpleReact = "Lcom/tencent/wetype/plugin/hld/reactnative/activity/SimpleReactActivity;";
-                insert(method(ctx, simpleReact, "onActivityResult", "I", "I", "Landroid/content/Intent;"), 0,
-                    "invoke-static/range {p0 .. p3}, Lvn/honor/viettype/GlassSettingsEntry;->handleActivityResult(Landroid/app/Activity;IILandroid/content/Intent;)V");
 
                 // IME service lifecycle
                 insert(method(ctx, SERVICE, "onStartInput", "Landroid/view/inputmethod/EditorInfo;", "Z"), 0,

@@ -172,25 +172,74 @@ public class LiquidGlassSettingsTest {
         assertTrue(section instanceof LinearLayout);
         LinearLayout sectionLayout = (LinearLayout) section;
 
-        Switch toggle = null;
+        View toggle = null;
         LinearLayout expanded = null;
         for (int i = 0; i < sectionLayout.getChildCount(); i++) {
             View v = sectionLayout.getChildAt(i);
-            if (v instanceof Switch) toggle = (Switch) v;
-            else if (v instanceof LinearLayout) expanded = (LinearLayout) v;
+            if (v instanceof Switch || (v != null && v.getClass().getName().contains("MMSwitchBtn"))) {
+                toggle = v;
+            } else if (v instanceof LinearLayout) {
+                LinearLayout row = (LinearLayout) v;
+                for (int j = 0; j < row.getChildCount(); j++) {
+                    View item = row.getChildAt(j);
+                    if (item instanceof Switch || (item != null && item.getClass().getName().contains("MMSwitchBtn"))) {
+                        toggle = item;
+                        break;
+                    }
+                }
+                if (row.getTag() != null && row.getTag().equals("buwin.kyant.expanded")) {
+                    expanded = row;
+                }
+            }
         }
-        assertNotNull("Switch must exist in dialog section", toggle);
+        if (expanded == null) {
+            expanded = (LinearLayout) sectionLayout.findViewWithTag("buwin.kyant.expanded");
+        }
+        assertNotNull("Switch or native toggle must exist in dialog section", toggle);
         assertNotNull("Inline expanded area must exist in dialog section", expanded);
         assertEquals(View.GONE, expanded.getVisibility());
 
         // Toggle on: should expand inline inside the dialog
-        toggle.setChecked(true);
+        if (toggle instanceof Switch) {
+            ((Switch) toggle).setChecked(true);
+        } else {
+            toggle.performClick();
+        }
         assertEquals(View.VISIBLE, expanded.getVisibility());
         assertTrue(settings.getBoolean("refraction_enabled", false));
 
         // Toggle off: collapses
-        toggle.setChecked(false);
+        if (toggle instanceof Switch) {
+            ((Switch) toggle).setChecked(false);
+        } else {
+            toggle.performClick();
+        }
         assertEquals(View.GONE, expanded.getVisibility());
         assertFalse(settings.getBoolean("refraction_enabled", false));
+    }
+
+    @Test
+    public void buwinGlassEntryUsesNativeMMSwitchBtnAndHandlesSliders() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        android.app.Dialog dialog = new android.app.Dialog(activity);
+        FrameLayout content = new FrameLayout(activity);
+        content.setId(android.R.id.content);
+        content.addView(new View(activity));
+        dialog.setContentView(content);
+
+        miuiime.BuwinGlassEntry.attach(dialog);
+
+        View root = dialog.findViewById(android.R.id.content);
+        View toggle = root.findViewWithTag("buwin.kyant.toggle");
+        assertNotNull("Native toggle should exist", toggle);
+        assertEquals("com.tencent.mm.ui.widget.MMSwitchBtn", toggle.getClass().getName());
+
+        LinearLayout expanded = root.findViewWithTag("buwin.kyant.expanded");
+        assertNotNull("Expanded section should exist", expanded);
+
+        // Verify sliders container inside expanded section has 3 controls * 2 views (label + slider) = 6 views
+        LinearLayout sliders = (LinearLayout) expanded.getChildAt(0);
+        assertNotNull("Sliders layout should exist", sliders);
+        assertEquals(6, sliders.getChildCount());
     }
 }
