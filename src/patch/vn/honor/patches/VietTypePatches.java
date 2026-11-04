@@ -17,6 +17,7 @@ import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
 import com.android.tools.smali.dexlib2.iface.reference.StringReference;
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction21c;
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction31c;
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference;
@@ -237,7 +238,8 @@ public final class VietTypePatches {
             }
         }
         Element root = document.getDocumentElement();
-        for (String perm : Arrays.asList("android.permission.READ_MEDIA_IMAGES", "android.permission.READ_EXTERNAL_STORAGE")) {
+        for (String perm : Arrays.asList("android.permission.READ_MEDIA_IMAGES", "android.permission.READ_EXTERNAL_STORAGE",
+            "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION")) {
             Element p = document.createElement("uses-permission");
             p.setAttribute("android:name", perm);
             root.appendChild(p);
@@ -254,6 +256,19 @@ public final class VietTypePatches {
         nativeSettings.setAttribute("android:screenOrientation","unspecified");
         nativeSettings.setAttribute("android:configChanges","orientation|screenSize|keyboardHidden");
         document.getElementsByTagName("application").item(0).appendChild(nativeSettings);
+        Element application = (Element) document.getElementsByTagName("application").item(0);
+        Element glassSettings = document.createElement("activity");
+        glassSettings.setAttribute("android:name", "vn.honor.viettype.GlassSettings");
+        glassSettings.setAttribute("android:exported", "false");
+        glassSettings.setAttribute("android:process", ":hld");
+        glassSettings.setAttribute("android:theme", "@android:style/Theme.DeviceDefault.Dialog.Alert");
+        application.appendChild(glassSettings);
+        Element glassCapture = document.createElement("service");
+        glassCapture.setAttribute("android:name", "vn.honor.viettype.GlassCapture");
+        glassCapture.setAttribute("android:exported", "false");
+        glassCapture.setAttribute("android:process", ":hld");
+        glassCapture.setAttribute("android:foregroundServiceType", "mediaProjection");
+        application.appendChild(glassCapture);
         Element queries = document.createElement("queries");
         Element intent = document.createElement("intent");
         Element action = document.createElement("action");
@@ -303,6 +318,34 @@ public final class VietTypePatches {
                 return new MethodRewriter(rewriters) {
                     @Override public com.android.tools.smali.dexlib2.iface.Method rewrite(com.android.tools.smali.dexlib2.iface.Method method) {
                         com.android.tools.smali.dexlib2.iface.Method rewritten=super.rewrite(method);
+                        if (method.getDefiningClass().equals("Lmiuiime/he1;") && method.getName().equals("P")
+                            && method.getParameterTypes().size() == 1
+                            && method.getParameterTypes().get(0).toString().equals("Landroid/app/Activity;")) {
+                            var body = new com.android.tools.smali.dexlib2.builder.MutableMethodImplementation(rewritten.getImplementation());
+                            var entry = new com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference(
+                                "Lmiuiime/BuwinGlassEntry;", "attach", Collections.singletonList("Landroid/app/Dialog;"), "V");
+                            int inserted = 0;
+                            for (int i = body.getInstructions().size() - 1; i >= 0; i--) {
+                                Instruction instruction = body.getInstructions().get(i);
+                                if (!(instruction instanceof ReferenceInstruction)
+                                    || !(((ReferenceInstruction) instruction).getReference() instanceof MethodReference)) continue;
+                                MethodReference ref = (MethodReference) ((ReferenceInstruction) instruction).getReference();
+                                if (!ref.getName().equals("show") || !ref.getParameterTypes().isEmpty()) continue;
+                                int dialogRegister;
+                                if (instruction instanceof com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction)
+                                    dialogRegister = ((com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction) instruction).getRegisterC();
+                                else if (instruction instanceof com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction)
+                                    dialogRegister = ((com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction) instruction).getStartRegister();
+                                else throw new IllegalStateException("Unexpected embedded dialog show instruction");
+                                body.addInstruction(i + 1, new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc(
+                                    Opcode.INVOKE_STATIC_RANGE, dialogRegister, 1, entry));
+                                inserted++;
+                            }
+                            if (inserted != 1) throw new IllegalStateException("Embedded settings dialog changed");
+                            return new com.android.tools.smali.dexlib2.immutable.ImmutableMethod(method.getDefiningClass(),
+                                method.getName(), method.getParameters(), method.getReturnType(), method.getAccessFlags(),
+                                method.getAnnotations(), method.getHiddenApiRestrictions(), body);
+                        }
                         if(!method.getDefiningClass().equals("Lmiuiime/fe1;")||!method.getName().equals("<init>")||method.getParameterTypes().size()!=4)return rewritten;
                         com.android.tools.smali.dexlib2.builder.MutableMethodImplementation body=new com.android.tools.smali.dexlib2.builder.MutableMethodImplementation(rewritten.getImplementation());
                         int registers=body.getRegisterCount();
@@ -328,7 +371,25 @@ public final class VietTypePatches {
             }
         });
         MemoryDataStore store = new MemoryDataStore();
-        DexPool.writeTo(store, rewriter.getDexFileRewriter().rewrite(original));
+        var rewritten = rewriter.getDexFileRewriter().rewrite(original);
+        if (original.getClasses().stream().noneMatch(cls -> cls.getType().equals("Lmiuiime/he1;"))) {
+            DexPool.writeTo(store, rewritten);
+        } else {
+            DexPool pool = new DexPool(original.getOpcodes());
+            for (var cls : rewritten.getClasses()) pool.internClass(cls);
+            int bridgeClasses = 0;
+            try (InputStream extension = new BufferedInputStream(resource("extensions/viettype.dex"))) {
+                var dex = DexBackedDexFile.fromInputStream(Opcodes.getDefault(), extension);
+                for (var cls : dex.getClasses()) {
+                    if (cls.getType().equals("Lmiuiime/BuwinGlassEntry;") || cls.getType().startsWith("Lmiuiime/BuwinGlassEntry$")) {
+                        pool.internClass(cls);
+                        bridgeClasses++;
+                    }
+                }
+            }
+            if (bridgeClasses == 0) throw new IOException("Missing embedded glass settings bridge");
+            pool.writeTo(store);
+        }
         return store.getData();
     }
 
@@ -677,10 +738,23 @@ public final class VietTypePatches {
                 gate(method(ctx, keyListener, "O", "I", "Ljava/lang/Object;"),
                     "invoke-static/range {p1 .. p2}, " + EXT + "->function(ILjava/lang/Object;)Z");
 
+                String mainSettings = "Lcom/tencent/wetype/plugin/hld/reactnative/activity/ImeMainSettingActivity;";
+                insert(method(ctx, mainSettings, "onResume"), 0,
+                    "invoke-static/range {p0 .. p0}, Lvn/honor/viettype/GlassSettingsEntry;->attach(Landroid/app/Activity;)V");
+                String simpleReact = "Lcom/tencent/wetype/plugin/hld/reactnative/activity/SimpleReactActivity;";
+                insert(method(ctx, simpleReact, "onActivityResult", "I", "I", "Landroid/content/Intent;"), 0,
+                    "invoke-static/range {p0 .. p3}, Lvn/honor/viettype/GlassSettingsEntry;->handleActivityResult(Landroid/app/Activity;IILandroid/content/Intent;)V");
+
                 // IME service lifecycle
                 insert(method(ctx, SERVICE, "onStartInput", "Landroid/view/inputmethod/EditorInfo;", "Z"), 0,
                     "invoke-static/range {p0 .. p1}, " + EXT + "->start(Landroid/inputmethodservice/InputMethodService;Landroid/view/inputmethod/EditorInfo;)V");
                 insert(method(ctx, SERVICE, "onFinishInput"), 0, "invoke-static {}, " + EXT + "->stop()V");
+                insert(method(ctx, SERVICE, "onWindowHidden"), 0,
+                    "invoke-static {}, Lvn/honor/viettype/KeyboardGlass;->clear()V");
+                MutableMethod floatingGlass = method(ctx, "Lcom/tencent/wetype/plugin/hld/float/j;", "<init>", "Landroid/view/View;", "I", "I");
+                for (int i = floatingGlass.getImplementation().getInstructions().size() - 1; i >= 0; i--)
+                    if (floatingGlass.getImplementation().getInstructions().get(i).getOpcode() == Opcode.RETURN_VOID)
+                        insert(floatingGlass, i, "invoke-static/range {p0 .. p0}, Lvn/honor/viettype/KeyboardGlass;->wrapFloating(Landroid/widget/PopupWindow;)V");
                 MutableMethod show = method(ctx, SERVICE, "onStartInputView", "Landroid/view/inputmethod/EditorInfo;", "Z");
                 for (int i = show.getImplementation().getInstructions().size() - 1; i >= 0; i--) {
                     if (show.getImplementation().getInstructions().get(i).getOpcode() == Opcode.RETURN_VOID) {
@@ -743,6 +817,11 @@ public final class VietTypePatches {
                 insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/candidate/f0;","s","I","Z","Lbo/l;"),0,"invoke-static/range {p1 .. p1}, Lvn/honor/viettype/NativeHints;->obsolete(I)Z\nmove-result v0\nif-eqz v0, :buwin_current_tip\nreturn-void\n:buwin_current_tip\nnop");
                 MutableMethod popupLayout=method(ctx,"Lcom/tencent/wetype/plugin/hld/floatview/o;","onLayout","Z","I","I","I","I");
                 for(int j=popupLayout.getImplementation().getInstructions().size()-1;j>=0;j--)if(popupLayout.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_VOID)insert(popupLayout,j,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/PopupSkin;->fit(Ljava/lang/Object;)V");
+                String popupData = "Lcom/tencent/wetype/plugin/hld/floatview/w;";
+                insert(method(ctx, popupData, "g"), 0,
+                    "invoke-virtual/range {p0 .. p0}, " + popupData + "->d()I\nmove-result v0\n"
+                    + "invoke-static {v0}, Lvn/honor/viettype/PopupSkin;->clearAllIcon(I)Z\nmove-result v0\n"
+                    + "if-eqz v0, :buwin_popup_text\nconst-string v0, \"\"\nreturn-object v0\n:buwin_popup_text\nnop");
                 insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/floatview/o;","getItemWidth"),0,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/PopupSkin;->actionWidth(Ljava/lang/Object;)I\nmove-result v0\nif-lez v0, :buwin_original_item_width\nreturn v0\n:buwin_original_item_width\nnop");
                 MutableMethod recordClipboard=method(ctx,"Lcom/tencent/wetype/plugin/hld/dao/b;","b","Lcom/tencent/wetype/plugin/hld/clipboard/b0;");
                 insert(recordClipboard,0,"invoke-static/range {p1 .. p1}, Lvn/honor/viettype/ClipboardHistory;->recorded(Ljava/lang/Object;)V");

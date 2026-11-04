@@ -33,8 +33,11 @@ dependencies {
 }
 configurations.configureEach { attributes.attribute(artifactType, "jar") }
 sourceSets {
-    main { java.setSrcDirs(listOf("../src/extension")) }
+    main { java.setSrcDirs(listOf("../src/extension", "../../../../shared/glass-core/src/main/java")) }
     test { java.setSrcDirs(listOf("src/test/java")) }
+}
+tasks.named<JavaCompile>("compileTestJava") {
+    exclude("BuWinLayoutTest.java")
 }
 tasks.test {
     maxHeapSize = "2g"

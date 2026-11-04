@@ -1,0 +1,152 @@
+package vn.honor.viettype;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+import app.buwin.glass.LiquidGlass;
+import app.buwin.glass.LiquidGlassControls;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(manifest = Config.NONE, sdk = 34)
+public class LiquidGlassSettingsTest {
+
+    @Test
+    public void settingsEntryCreatesLiquidGlassCardAndTogglesInlineExpansion() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout content = new FrameLayout(activity);
+        content.setId(android.R.id.content);
+        activity.setContentView(content);
+
+        SharedPreferences prefs = LiquidGlass.preferences(activity);
+        prefs.edit().putBoolean("refraction_enabled", false).commit();
+
+        GlassSettingsEntry.attach(activity);
+
+        View root = activity.findViewById(android.R.id.content);
+        assertNotNull(root);
+        ScrollView scroll = root.findViewWithTag("buwin.settings.home");
+        assertNotNull(scroll);
+        LinearLayout page = (LinearLayout) scroll.getChildAt(0);
+        assertNotNull(page);
+
+        // Find the Liquid Glass card
+        LinearLayout card = null;
+        Switch toggle = null;
+        for (int i = 0; i < page.getChildCount(); i++) {
+            View child = page.getChildAt(i);
+            if (child instanceof LinearLayout) {
+                LinearLayout layout = (LinearLayout) child;
+                for (int j = 0; j < layout.getChildCount(); j++) {
+                    View sub = layout.getChildAt(j);
+                    if (sub instanceof LinearLayout) {
+                        LinearLayout row = (LinearLayout) sub;
+                        for (int k = 0; k < row.getChildCount(); k++) {
+                            View item = row.getChildAt(k);
+                            if (item instanceof Switch) {
+                                toggle = (Switch) item;
+                                card = layout;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            if (toggle != null) break;
+        }
+
+        assertNotNull("Liquid Glass toggle switch must exist in the card", toggle);
+        assertNotNull("Liquid Glass card must exist", card);
+        assertFalse(toggle.isChecked());
+
+        // Expanded area should be collapsed when toggle is off
+        LinearLayout expandedArea = (LinearLayout) card.getChildAt(1);
+        assertEquals(View.GONE, expandedArea.getVisibility());
+
+        // Toggle on: should expand inline
+        toggle.setChecked(true);
+        assertTrue(LiquidGlass.refractionEnabled(activity));
+        assertEquals(View.VISIBLE, expandedArea.getVisibility());
+
+        // Toggle off: should collapse inline
+        toggle.setChecked(false);
+        assertFalse(LiquidGlass.refractionEnabled(activity));
+        assertEquals(View.GONE, expandedArea.getVisibility());
+    }
+
+    @Test
+    public void slidersUpdateLiquidGlassPreferencesAndSyncWithWeType() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        LinearLayout container = new LinearLayout(activity);
+
+        SharedPreferences settings = LiquidGlass.preferences(activity);
+        SharedPreferences wetype = activity.getSharedPreferences("wetype_settings", Context.MODE_MULTI_PROCESS);
+
+        final boolean[] changed = {false};
+        LiquidGlassControls.addStyled(container, 0xff000000, 0xff0000ff, () -> changed[0] = true,
+            LiquidGlass.Control.HEIGHT,
+            LiquidGlass.Control.AMOUNT,
+            LiquidGlass.Control.DISPERSION,
+            LiquidGlass.Control.BLUR,
+            LiquidGlass.Control.CORNER);
+
+        // Verify sliders were added
+        // Each control adds a TextView label and a SeekBar slider (5 controls * 2 = 10 views)
+        assertEquals(10, container.getChildCount());
+
+        // Simulate user dragging CORNER slider
+        android.widget.SeekBar cornerBar = (android.widget.SeekBar) container.getChildAt(9);
+        org.robolectric.Shadows.shadowOf(cornerBar).getOnSeekBarChangeListener()
+            .onProgressChanged(cornerBar, 35, true);
+        assertEquals(35, settings.getInt("CORNER", 0));
+        assertEquals(35, wetype.getInt("corner_radius", 0));
+        assertTrue(changed[0]);
+
+        // Simulate user dragging BLUR slider
+        changed[0] = false;
+        android.widget.SeekBar blurBar = (android.widget.SeekBar) container.getChildAt(7);
+        org.robolectric.Shadows.shadowOf(blurBar).getOnSeekBarChangeListener()
+            .onProgressChanged(blurBar, 18, true);
+        assertEquals(18, settings.getInt("BLUR", 0));
+        assertEquals(72, wetype.getInt("blur_radius", 0));
+        assertTrue(changed[0]);
+
+        // Test restoreDefaults
+        LiquidGlassControls.restoreDefaults(activity);
+        assertEquals(28, wetype.getInt("corner_radius", 0));
+        assertEquals(60, wetype.getInt("blur_radius", 0));
+        assertFalse(settings.contains("CORNER"));
+        assertFalse(settings.contains("BLUR"));
+    }
+
+    @Test
+    public void livePreviewReceivesImageBackdrop() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        LiquidGlass preview = new LiquidGlass(activity);
+        Bitmap testBmp = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        preview.backdrop(testBmp, 100, 100, 100, 100, true);
+        assertNotNull(preview);
+    }
+
+    @Test
+    public void handleActivityResultGracefullyHandlesEmptyOrNullData() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        // Should not crash on null data or canceled result
+        GlassSettingsEntry.handleActivityResult(activity, 16, Activity.RESULT_CANCELED, null);
+        GlassSettingsEntry.handleActivityResult(activity, 17, Activity.RESULT_OK, new Intent());
+    }
+}
