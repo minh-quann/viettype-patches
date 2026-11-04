@@ -71,7 +71,7 @@ public final class KeyboardGlass {
 
                 SharedPreferences wetype = context.getSharedPreferences("wetype_settings", Context.MODE_MULTI_PROCESS);
                 int cornerDp = prefs.getInt("CORNER", wetype.getInt("corner_radius", 26));
-                float corner = Math.min(cornerDp * density, Math.min(w, h) / 2f);
+                float corner = Math.max(0f, Math.min(cornerDp * density, Math.min(w, h) / 2f));
 
                 RuntimeShader shader;
                 if (dispersion > 0) {

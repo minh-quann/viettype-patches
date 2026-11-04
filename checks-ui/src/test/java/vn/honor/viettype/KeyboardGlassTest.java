@@ -169,4 +169,62 @@ public class KeyboardGlassTest {
         KeyboardGlass.clear();
         assertNull(view.getBackground());
     }
+
+    @Test
+    public void zeroDispersionAppliesLensShaderWithoutChromaticAberration() {
+        SharedPreferences prefs = LiquidGlass.preferences(activity);
+        prefs.edit()
+            .putBoolean("refraction_enabled", true)
+            .putInt("HEIGHT", 16)
+            .putInt("AMOUNT", 22)
+            .putInt("DISPERSION", 0)
+            .commit();
+
+        TrackingView view = new TrackingView(activity);
+        view.layout(0, 0, 800, 600);
+        KeyboardGlass.wrap(view);
+
+        assertNotNull("RenderEffect must be applied when dispersion is 0 using LENS shader", view.lastEffect);
+    }
+
+    @Test
+    public void zeroOrNegativeHeightOrAmountClearsRenderEffect() {
+        SharedPreferences prefs = LiquidGlass.preferences(activity);
+        prefs.edit()
+            .putBoolean("refraction_enabled", true)
+            .putInt("HEIGHT", 0)
+            .putInt("AMOUNT", 22)
+            .commit();
+
+        TrackingView view = new TrackingView(activity);
+        view.layout(0, 0, 800, 600);
+        KeyboardGlass.wrap(view);
+
+        assertNull("RenderEffect must be null when height is 0", view.lastEffect);
+
+        prefs.edit()
+            .putInt("HEIGHT", 16)
+            .putInt("AMOUNT", 0)
+            .commit();
+        KeyboardGlass.refresh();
+
+        assertNull("RenderEffect must be null when amount is 0", view.lastEffect);
+    }
+
+    @Test
+    public void negativeCornerRadiusIsClampedSafely() {
+        SharedPreferences prefs = LiquidGlass.preferences(activity);
+        prefs.edit()
+            .putBoolean("refraction_enabled", true)
+            .putInt("HEIGHT", 16)
+            .putInt("AMOUNT", 22)
+            .putInt("CORNER", -10)
+            .commit();
+
+        TrackingView view = new TrackingView(activity);
+        view.layout(0, 0, 800, 600);
+        KeyboardGlass.wrap(view);
+
+        assertNotNull("RenderEffect must be applied safely even if CORNER is negative", view.lastEffect);
+    }
 }
