@@ -353,8 +353,23 @@ public final class StripFeatureDex {
         return edges.keySet();
     }
 
+    private static final Set<String> STRIPPED_ASSETS = Set.of(
+        "assets/config/beta/hwd_hand_write.bin", "assets/config/beta/bwcn.bin",
+        "assets/config/beta/lmcn.bin", "assets/config/beta/ap.bin",
+        "assets/config/beta/noun_tag_dict.bin", "assets/config/beta/swbd86.bin",
+        "assets/config/beta/wpen.bin", "assets/config/beta/wltm.bin",
+        "assets/config/beta/wtid.bin", "assets/config/beta/bwcnen.bin",
+        "assets/config/beta/mdltr.bin", "assets/config/beta/editpinyin.bin",
+        "assets/config/beta/editwordt9.bin", "assets/config/beta/wkvc2e.bin",
+        "assets/config/beta/rsd.bin", "assets/config/beta/cell_dict.sc.zh",
+        "assets/config/beta/cell_dict.ssrc.zh", "assets/config/beta/wwkvc2e.bin",
+        "assets/config/beta/ln2py.bin",
+        "lib/arm64-v8a/libtensorflowlite_c.so",
+        "res/raw/model_16k_20210121_iter07.bin",
+        "res/raw/configure_16k_20221221_online.json");
+
     private static boolean promotionalAsset(String name) {
-        if (name.equals("assets/config/beta/hwd_hand_write.bin")) return true;
+        if (STRIPPED_ASSETS.contains(name)) return true;
         if (name.startsWith("assets/keyboard/output/")) {
             return name.matches("assets/keyboard/output/(?:HandWrite|S27Handwrite|S28Handwrite|S1ChineseT9"
                 + "|S7Stroke|S8DoublePin|S9DoublePin|S17WuBi).*\\.json");

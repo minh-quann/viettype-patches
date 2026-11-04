@@ -61,8 +61,18 @@ public final class VietTypePatches {
     }
 
     private static final Set<String> REMOVED_DICTIONARIES = Set.of(
-        "hwd_hand_write.bin", "swbd86.bin", "editpinyin.bin", "editwordt9.bin",
-        "cell_dict.sc.zh", "cell_dict.ssrc.zh");
+        "hwd_hand_write.bin", "bwcn.bin", "lmcn.bin", "ap.bin",
+        "noun_tag_dict.bin", "swbd86.bin", "wpen.bin", "wltm.bin",
+        "wtid.bin", "bwcnen.bin", "mdltr.bin", "editpinyin.bin",
+        "editwordt9.bin", "wkvc2e.bin", "rsd.bin", "cell_dict.sc.zh",
+        "cell_dict.ssrc.zh", "wwkvc2e.bin", "ln2py.bin");
+    private static final List<String> EXTRA_REMOVED_FILES = List.of(
+        "lib/arm64-v8a/libtensorflowlite_c.so",
+        "lib/armeabi-v7a/libtensorflowlite_c.so",
+        "lib/x86/libtensorflowlite_c.so",
+        "lib/x86_64/libtensorflowlite_c.so",
+        "res/raw/model_16k_20210121_iter07.bin",
+        "res/raw/configure_16k_20221221_online.json");
     private static final String DICTIONARY_ROOT = "assets/config/beta/";
 
     private static void removeUnusedNativePayloads(ResourcePatchContext ctx) throws IOException {
@@ -79,6 +89,11 @@ public final class VietTypePatches {
         for (String dict : REMOVED_DICTIONARIES) {
             try {
                 ctx.delete(DICTIONARY_ROOT + dict, null);
+            } catch (Exception ignored) {}
+        }
+        for (String extra : EXTRA_REMOVED_FILES) {
+            try {
+                ctx.delete(extra, null);
             } catch (Exception ignored) {}
         }
         try {
