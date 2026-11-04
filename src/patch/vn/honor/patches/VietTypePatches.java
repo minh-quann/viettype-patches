@@ -65,10 +65,16 @@ public final class VietTypePatches {
         "noun_tag_dict.bin", "swbd86.bin", "wpen.bin", "wltm.bin",
         "wtid.bin", "bwcnen.bin", "mdltr.bin", "editpinyin.bin",
         "editwordt9.bin", "wkvc2e.bin", "rsd.bin", "cell_dict.sc.zh",
-        "cell_dict.ssrc.zh", "wwkvc2e.bin", "ln2py.bin");
+        "cell_dict.ssrc.zh", "wwkvc2e.bin", "ln2py.bin",
+        "akv.bin", "sd.bin", "sw.bin", "stt.bin",
+        "wlwmd.bin", "tcd.bin", "bccn.bin", "tts.bin");
     private static final List<String> EXTRA_REMOVED_FILES = List.of(
         "res/raw/model_16k_20210121_iter07.bin",
-        "res/raw/configure_16k_20221221_online.json");
+        "res/raw/configure_16k_20221221_online.json",
+        "assets/assets/raw/src_setup_setupmain_videos_ime_app_board_banner_voice_no_limit.mp4",
+        "assets/assets/raw/src_setup_setupmain_videos_ime_app_board_banner_voice_no_limit_dark.mp4",
+        "assets/raw/src_setup_setupmain_videos_ime_app_board_banner_voice_no_limit.mp4",
+        "assets/raw/src_setup_setupmain_videos_ime_app_board_banner_voice_no_limit_dark.mp4");
     private static final String DICTIONARY_ROOT = "assets/config/beta/";
 
     private static void removeUnusedNativePayloads(ResourcePatchContext ctx) throws IOException {
