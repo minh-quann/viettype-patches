@@ -60,6 +60,33 @@ public final class VietTypePatches {
         return f;
     }
 
+    private static final Set<String> REMOVED_DICTIONARIES = Set.of(
+        "hwd_hand_write.bin", "swbd86.bin", "editpinyin.bin", "editwordt9.bin",
+        "cell_dict.sc.zh", "cell_dict.ssrc.zh");
+    private static final String DICTIONARY_ROOT = "assets/config/beta/";
+
+    private static void removeUnusedNativePayloads(ResourcePatchContext ctx) throws IOException {
+        File index = ctx.get(DICTIONARY_ROOT + "index.json", true);
+        com.google.gson.JsonArray dictionaries;
+        try (Reader input = new InputStreamReader(new FileInputStream(index), StandardCharsets.UTF_8)) {
+            dictionaries = new Gson().fromJson(input, com.google.gson.JsonArray.class);
+        }
+        for (int i = dictionaries.size() - 1; i >= 0; i--) {
+            String name = dictionaries.get(i).getAsJsonObject().get("name").getAsString();
+            if (REMOVED_DICTIONARIES.contains(name)) dictionaries.remove(i);
+        }
+        java.nio.file.Files.writeString(index.toPath(), new Gson().toJson(dictionaries), StandardCharsets.UTF_8);
+        for (String dict : REMOVED_DICTIONARIES) {
+            try {
+                ctx.delete(DICTIONARY_ROOT + dict, null);
+            } catch (Exception ignored) {}
+        }
+        try {
+            ctx.delete("lib/arm64-v8a/libjsc.so", null);
+            ctx.delete("lib/arm64-v8a/libjscexecutor.so", null);
+        } catch (Exception ignored) {}
+    }
+
     public static final ResourcePatch vietnameseResources = PatchKt.resourcePatch(
         "Việt hóa BuWin Keyboard", "Dịch tài nguyên Android, nhãn bàn phím và bundle React Native sang tiếng Việt.", true, b -> {
             b.compatibleWith(target());
@@ -79,6 +106,7 @@ public final class VietTypePatches {
                     File keyboards = ctx.get("assets/keyboard/output", true);
                     translateJsonFiles(keyboards, map);
                     brandManifest(ctx.get("AndroidManifest.xml", true));
+                    removeUnusedNativePayloads(ctx);
                     for (String bundle : Arrays.asList("feedback", "general", "setup", "platform"))
                         copy(ctx, "hermes/" + bundle + ".hbc", "assets/" + bundle + ".hbc");
                     try(Reader localized=new InputStreamReader(resource("localized/index.json"),StandardCharsets.UTF_8)){List<String> paths=new Gson().fromJson(localized,new TypeToken<List<String>>(){}.getType());for(String path:paths)copy(ctx,"localized/"+path,path);}
@@ -392,11 +420,101 @@ public final class VietTypePatches {
         insert(m, 0, call + "\nmove-result v0\nif-eqz v0, :viettype_original\nreturn-void\n:viettype_original\nnop");
     }
 
+    private static void closeActivity(BytecodePatchContext ctx, String type, String parent) {
+        insert(method(ctx,type,"onCreate","Landroid/os/Bundle;"),0,
+            "invoke-super/range {p0 .. p1}, " + parent + "->onCreate(Landroid/os/Bundle;)V\n"
+            + "invoke-virtual/range {p0 .. p0}, Landroid/app/Activity;->finish()V\nreturn-void");
+    }
+
+    private static void filterToolResults(MutableMethod method, String hook) {
+        for (int i = method.getImplementation().getInstructions().size() - 1; i >= 0; i--) {
+            Instruction instruction = method.getImplementation().getInstructions().get(i);
+            if (instruction.getOpcode() != Opcode.RETURN_OBJECT) continue;
+            int register = ((OneRegisterInstruction) instruction).getRegisterA();
+            replaceToolReturn(method,i,register,"invoke-static/range {v" + register + " .. v" + register + "}, "
+                + "Lvn/honor/viettype/ToolGrid;->" + hook);
+        }
+    }
+
+    private static void replaceToolReturn(MutableMethod method, int index, int register, String hook) {
+        // Retain any branch labels on the original return site.
+        method.getImplementation().replaceInstruction(index,
+            new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x(Opcode.NOP));
+        insert(method,index+1,hook + "\nreturn-object v" + register);
+    }
+
+    private static void removeAiAndWebView(BytecodePatchContext ctx) {
+        String host = "Lcom/tencent/wetype/plugin/hld/";
+        MutableMethod assetsProbe = method(ctx,host + "model/k1$k;","a");
+        for (int i = assetsProbe.getImplementation().getInstructions().size()-1; i >= 0; i--) {
+            Instruction instruction = assetsProbe.getImplementation().getInstructions().get(i);
+            if (!(instruction instanceof ReferenceInstruction)
+                || !(((ReferenceInstruction)instruction).getReference() instanceof StringReference)
+                || !((StringReference)((ReferenceInstruction)instruction).getReference()).getString().equals("swbd86.bin")) continue;
+            int register = ((OneRegisterInstruction)instruction).getRegisterA();
+            insert(assetsProbe,i+1,"const-string v" + register + ", \"bwen.bin\"");
+        }
+        MutableMethod javascript = method(ctx,"Lj5/n;","c","Ljava/lang/String;","Ljava/lang/String;","Landroid/content/Context;");
+        insert(javascript,0,"invoke-static/range {p3 .. p3}, Lj5/m;->F(Landroid/content/Context;)V\n"
+            + "invoke-static {}, Lcom/facebook/hermes/reactexecutor/HermesExecutor;->a()V\n"
+            + "new-instance v0, Lcom/facebook/hermes/reactexecutor/a;\n"
+            + "invoke-direct {v0}, Lcom/facebook/hermes/reactexecutor/a;-><init>()V\nreturn-object v0");
+        String base = "Lcom/tencent/mm/ui/f;";
+        String chat = host + "aichat/activity/AiChatActivity;";
+        for (String activity : Arrays.asList(chat, host + "ui/HldWebViewUI;", host + "ui/feedback/HldFeedbackUI;"))
+            closeActivity(ctx,activity,base);
+        closeActivity(ctx,"Lcom/tencent/upgrade/ui/UpgradeActiveActivity;","Landroid/app/Activity;");
+        for (String lifecycle : Arrays.asList("onResume","onPause","onDestroy"))
+            insert(method(ctx,chat,lifecycle),0,"invoke-super/range {p0 .. p0}, " + base + "->" + lifecycle + "()V\nreturn-void");
+
+        for (String setting : Arrays.asList("X1","f2","o2","p2","k2","l2","S1","r1"))
+            insert(method(ctx,host + "utils/a3;",setting),0,"const/4 v0, 0x0\nreturn v0");
+        insert(method(ctx,host + "utils/r2;","A"),0,"const/4 v0, 0x0\nreturn v0");
+        insert(method(ctx,host + "model/h1;","OnCloudCorrectResult",
+            "Lcom/tencent/wxhld/info/CloudTextCorrectCandidate;"),0,"return-void");
+        insert(method(ctx,host + "utils/a3;","K","Z"),0,"const/16 v0, 0x64\nreturn v0");
+        MutableMethod keyboardSwitch = method(ctx,host + "model/n0;","a3","I","Landroid/os/Bundle;",
+            "Z","Z",host + "model/v0;");
+        insert(keyboardSwitch,0,"move/from16 v0, p1\nif-ltz v0, :buwin_keep_layout\nconst/16 v1, 0x8\n"
+            + "if-lt v0, v1, :buwin_latin_layout\nconst/16 v1, 0x6b\nif-eq v0, v1, :buwin_latin_layout\n"
+            + "const/16 v1, 0x6c\nif-eq v0, v1, :buwin_latin_layout\nconst/16 v1, 0x67\n"
+            + "if-ne v0, v1, :buwin_keep_layout\nconst/16 v0, 0x66\nmove/16 p1, v0\ngoto :buwin_keep_layout\n"
+            + ":buwin_latin_layout\nconst/16 v0, 0x64\nmove/16 p1, v0\n:buwin_keep_layout\nnop");
+        insert(method(ctx,host + "utils/r2;","R"),0,"const/4 v0, 0x0\nreturn v0");
+        insert(method(ctx,host + "aichat/b;","i",host + "aichat/b$a;"),0,"return-void");
+        insert(method(ctx,host + "model/h1;","K3","Lcom/tencent/wxhld/info/CloudLLMSearchParam;","Lbo/l;"),0,"return-void");
+        String config = "Lcom/tencent/wetype/pb/ImeLocalCustomToolbarConfigOuterClass$ImeLocalCustomToolbarConfig;";
+        MutableMethod savedToolbar = method(ctx,host + "utils/a3;","N");
+        for (int index = savedToolbar.getImplementation().getInstructions().size() - 1; index >= 0; index--) {
+            Instruction instruction = savedToolbar.getImplementation().getInstructions().get(index);
+            if (instruction.getOpcode() != Opcode.RETURN_OBJECT) continue;
+            int register = ((OneRegisterInstruction) instruction).getRegisterA();
+            replaceToolReturn(savedToolbar,index,register,"invoke-static/range {v" + register + " .. v" + register + "}, "
+                + "Lvn/honor/viettype/ToolGrid;->filterAiToolbarConfig(Ljava/lang/Object;)Ljava/lang/Object;\n"
+                + "move-result-object v" + register + "\ncheck-cast v" + register + ", " + config);
+        }
+        MutableClass askAiSetting = ctx.mutableClassDefBy(
+            host + "model/migration/rules/config_fields/main_setting/fileds/x;");
+        for (MutableMethod getter : askAiSetting.getMethods()) {
+            if (getter.getParameterTypes().isEmpty() && getter.getReturnType().equals("Ljava/lang/Boolean;"))
+                insert(getter,0,"sget-object v0, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;\nreturn-object v0");
+        }
+        filterToolResults(method(ctx,host + "settings/a;","a"),"removeAiTools(Ljava/util/List;)V");
+        filterToolResults(method(ctx,host + "view/settingkeyboard/S10SettingCustomToolbarView;","t"),"removeAiTools(Ljava/util/List;)V");
+        filterToolResults(method(ctx,host + "toolbar/a$a;","c","Z","Z"),"removeAiToolbarItems(Ljava/lang/Object;)V");
+        insert(method(ctx,host + "keyboard/S35RequestAIKeyboard;","a2"),0,"return-void");
+        insert(method(ctx,host + "ai/f;","O","Landroid/os/Bundle;"),0,"return-void");
+        insert(method(ctx,host + "ai/f;","P","Z","Landroid/os/Bundle;"),0,"return-void");
+        insert(method(ctx,host + "settings/b;","v","Ljava/lang/String;","[B","Z"),0,"return-void");
+        insert(method(ctx,host + "settings/b;","q","Ljava/lang/String;","Lrl/b$a;","Lbo/a;","Lbo/a;"),0,"return-void");
+    }
+
     public static final BytecodePatch vietnameseInput = PatchKt.bytecodePatch(
         "Telex và gợi ý tiếng Việt", "Bộ gõ Telex, chuyển VI/EN và gợi ý từ tiếng Việt cục bộ; giữ giao diện kính lỏng.", true, b -> {
             b.compatibleWith(target()); b.dependsOn(vietnameseResources);
             b.extendWith(() -> resource("extensions/viettype.dex"));
             b.execute(ctx -> {
+                removeAiAndWebView(ctx);
                 String keyListener = "Lcom/tencent/wetype/plugin/hld/key/d;";
                 String candidate = "Lcom/tencent/wetype/plugin/hld/candidate/ImeCandidateView;";
 
@@ -493,8 +611,11 @@ public final class VietTypePatches {
                 insert(method(ctx, SERVICE, "onFinishInput"), 0, "invoke-static {}, " + EXT + "->stop()V");
                 MutableMethod show = method(ctx, SERVICE, "onStartInputView", "Landroid/view/inputmethod/EditorInfo;", "Z");
                 for (int i = show.getImplementation().getInstructions().size() - 1; i >= 0; i--) {
-                    if (show.getImplementation().getInstructions().get(i).getOpcode() == Opcode.RETURN_VOID)
-                        insert(show, i, "invoke-static {}, " + EXT + "->showInput()V");
+                    if (show.getImplementation().getInstructions().get(i).getOpcode() == Opcode.RETURN_VOID) {
+                        show.getImplementation().replaceInstruction(i,
+                            new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x(Opcode.NOP));
+                        insert(show, i+1, "invoke-static {}, " + EXT + "->showInput()V\nreturn-void");
+                    }
                 }
                 insert(method(ctx, SERVICE, "onUpdateSelection", "I", "I", "I", "I", "I", "I"), 0,
                     "invoke-static/range {p1 .. p6}, " + EXT + "->selection(IIIIII)V");
