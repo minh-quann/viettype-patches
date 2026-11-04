@@ -162,6 +162,7 @@ public final class VietTypePatches {
                     translateJsonFiles(keyboards, map);
                     brandManifest(ctx.get("AndroidManifest.xml", true));
                     removeUnusedNativePayloads(ctx);
+                    copy(ctx, "native/arm64-v8a/libcompat16k.so", "lib/arm64-v8a/libcompat16k.so");
                     patchNativeLibrariesFor16Kb(ctx);
                     for (String bundle : Arrays.asList("feedback", "general", "setup", "platform"))
                         copy(ctx, "hermes/" + bundle + ".hbc", "assets/" + bundle + ".hbc");
@@ -216,8 +217,17 @@ public final class VietTypePatches {
             for (int i = 0; i < nodes.getLength(); i++) {
                 Element node = (Element) nodes.item(i);
                 String name = node.getAttribute("android:name");
-                if (tag.equals("application") || name.endsWith("WxHldService") || name.endsWith("WeTypeHookLauncherActivity"))
+                if (tag.equals("application") || name.endsWith("WxHldService") || name.endsWith("ImeMainSettingActivity"))
                     node.setAttribute("android:label", "BuWin Keyboard");
+                if (name.endsWith("ImeMainSettingActivity"))
+                    node.setAttribute("android:icon", "@mipmap/mipmap0003");
+                if (name.endsWith("WeTypeHookLauncherActivity")) {
+                    NodeList filters = node.getElementsByTagName("intent-filter");
+                    for (int j = filters.getLength() - 1; j >= 0; j--) {
+                        node.removeChild(filters.item(j));
+                    }
+                    node.setAttribute("android:exported", "false");
+                }
             }
         }
         Element root = document.getDocumentElement();
@@ -787,6 +797,8 @@ public final class VietTypePatches {
                     "invoke-static/range {p1 .. p1}, Lvn/honor/viettype/VietnameseVoice;->start(Landroid/content/Context;)Z");
 
                 // Translator and React Native strings
+                insert(method(ctx, "Lcom/tencent/tinker/loader/app/TinkerApplication;", "attachBaseContext", "Landroid/content/Context;"), 0,
+                    "invoke-static {}, Lvn/honor/viettype/Compat16k;->init()V");
                 insert(method(ctx, "Lcom/tencent/tinker/loader/app/TinkerApplication;", "onCreate"), 0,
                     "invoke-static/range {p0 .. p0}, " + TRANSLATOR + "->init(Landroid/content/Context;)V");
                 insert(method(ctx, "Lcom/facebook/react/views/text/ReactRawTextShadowNode;", "setText", "Ljava/lang/String;"), 0,

@@ -14,6 +14,7 @@ public final class Translator {
     public static boolean isLabel(String text) { return text != null && labels.contains(text); }
     public static synchronized void init(Context context) {
         if (ready) return;
+        Compat16k.init();
         AdaptiveUi.init(context);
         ClipboardExtras.init(context);
         try (InputStream stream = context.getAssets().open("viettype/translations.json")) {

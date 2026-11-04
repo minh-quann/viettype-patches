@@ -33,6 +33,10 @@ public final class Vietnamese {
     private static String previousWord="";
     private static View displayedView;
     private static List<String> displayedWords=new ArrayList<>();
+
+    static {
+        Compat16k.init();
+    }
     static InputMethodService inputService(){return current.get();}
     private static void remember(String word){if(learnAllowed&&personal!=null){personal.learn(previousWord,word);previousWord=UserWords.clean(word);}}
     public static boolean onHostCandidates(Object view){if(current.get()==null||publishing)return false;if(view instanceof View)nativeCandidateView=new WeakReference<>((View)view);if(!active())return true;if(!hostRefreshPosted){hostRefreshPosted=true;InputMethodService service=current.get();if(service!=null)new android.os.Handler(service.getMainLooper()).post(()->{hostRefreshPosted=false;refresh();});}return true;}
