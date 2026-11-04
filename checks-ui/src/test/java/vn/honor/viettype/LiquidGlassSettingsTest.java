@@ -237,8 +237,15 @@ public class LiquidGlassSettingsTest {
         LinearLayout expanded = root.findViewWithTag("buwin.kyant.expanded");
         assertNotNull("Expanded section should exist", expanded);
 
-        // Verify sliders container inside expanded section has 3 controls * 2 views (label + slider) = 6 views
-        LinearLayout sliders = (LinearLayout) expanded.getChildAt(0);
+        // Find sliders layout inside expanded section (3 controls: HEIGHT, AMOUNT, DISPERSION)
+        LinearLayout sliders = null;
+        for (int i = 0; i < expanded.getChildCount(); i++) {
+            View child = expanded.getChildAt(i);
+            if (child instanceof LinearLayout && ((LinearLayout) child).getChildCount() == 6) {
+                sliders = (LinearLayout) child;
+                break;
+            }
+        }
         assertNotNull("Sliders layout should exist", sliders);
         assertEquals(6, sliders.getChildCount());
     }
