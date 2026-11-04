@@ -20,9 +20,13 @@ public final class RollingKeys {
     private RollingKeys() {}
 
     public static boolean touch(View view, View touched, MotionEvent event) {
+        return isQwerty(view) && handle(view, touched, event);
+    }
+
+    static boolean isQwerty(View view) {
         if (view == null) return false;
         String name = view.getClass().getName();
-        return (name.equals(QWERTY) || name.endsWith(".S2ChineseQwertyKeyboard")) && handle(view, touched, event);
+        return name.equals(QWERTY) || name.endsWith(".S2ChineseQwertyKeyboard");
     }
 
     static boolean handle(View view, View touched, MotionEvent event) {
@@ -114,7 +118,15 @@ public final class RollingKeys {
             if (ids == null) return false;
             for (String id : ids) {
                 Object key = KeyGestures.key(view, id);
-                if (!KeyGestures.contains(key, event.getX(index), event.getY(index))) continue;
+                if (key == null) continue;
+                boolean hit = false;
+                try {
+                    hit = (Boolean) ClipboardExtras.call(key, "o0",
+                        new Class<?>[]{int.class, int.class}, (int) event.getX(index), (int) event.getY(index));
+                } catch (Exception e) {
+                    hit = KeyGestures.contains(key, event.getX(index), event.getY(index));
+                }
+                if (!hit) continue;
                 String label = (String) ClipboardExtras.call(key, "R");
                 return label.length() == 1 && Character.isLetter(label.charAt(0));
             }

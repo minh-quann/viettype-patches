@@ -16,4 +16,47 @@ public class ClipboardHistoryTest {
  @Test public void clipboardPopupThemeMatchesSystemFallbackInBothModes(){for(String mode:new String[]{"night","notnight"}){RuntimeEnvironment.setQualifiers(mode);Activity a=Robolectric.buildActivity(Activity.class).setup().get();View v=new View(a);assertEquals(mode.equals("night"),PopupSkin.dark(v));assertTrue(PopupSkin.context(v) instanceof android.view.ContextThemeWrapper);}}
  @Test public void explicitLandscapeLayoutDoesNotAffectPortraitOrManualFloating(){RuntimeEnvironment.setQualifiers("land");NativeSettings.setOption(ClipboardExtras.app,"landscape_layout_explicit",true);assertTrue(LandscapeLayout.managed());LandscapeLayout.manual(true,true);assertFalse(LandscapeLayout.managed());NativeSettings.setOption(ClipboardExtras.app,"landscape_layout_explicit",true);RuntimeEnvironment.setQualifiers("port");assertFalse(LandscapeLayout.managed());}
 
+ @Test public void horizontalSwipesPinAndDeleteWhileVerticalAndCanceledDragsKeepTheItem() throws Exception {
+  Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+  FrameLayout root = new FrameLayout(activity);
+  activity.setContentView(root);
+  ClipboardHistory.put("mục thử", 1, false, true);
+  ClipboardPanel.Binding binding = new ClipboardPanel.Binding();
+  ClipboardPanel.Adapter adapter = new ClipboardPanel.Adapter(binding);
+  adapter.items = ClipboardPanel.entries(0);
+  View row = adapter.getView(0, null, root);
+  root.addView(row);
+  root.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+      View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY));
+  root.layout(0, 0, 400, 400);
+
+  swipe(row, 130, 15, 130, 160, MotionEvent.ACTION_UP);
+  swipe(row, 130, 15, 290, 15, MotionEvent.ACTION_CANCEL);
+  ScreenshotStore.io.submit(() -> {}).get();
+  assertFalse(ClipboardHistory.list().get(0).optBoolean("pinned"));
+
+  swipe(row, 290, 15, 130, 15, MotionEvent.ACTION_UP);
+  swipe(row, 290, 15, 130, 15, MotionEvent.ACTION_UP);
+  ScreenshotStore.io.submit(() -> {}).get();
+  assertTrue(ClipboardHistory.list().get(0).optBoolean("pinned"));
+
+  swipe(row, 130, 15, 290, 15, MotionEvent.ACTION_UP);
+  ScreenshotStore.io.submit(() -> {}).get();
+  assertTrue(ClipboardHistory.list().isEmpty());
+ }
+
+ private static void swipe(View row, float x, float y, float endX, float endY, int finalAction) {
+  long time = android.os.SystemClock.uptimeMillis();
+  send(row, time, 0, MotionEvent.ACTION_DOWN, x, y);
+  send(row, time, 16, MotionEvent.ACTION_MOVE, (x + endX) / 2, (y + endY) / 2);
+  send(row, time, 32, MotionEvent.ACTION_MOVE, endX, endY);
+  send(row, time, 48, finalAction, endX, endY);
+ }
+
+ private static void send(View view, long time, int delay, int action, float x, float y) {
+  MotionEvent event = MotionEvent.obtain(time, time + delay, action, x, y, 0);
+  view.dispatchTouchEvent(event);
+  event.recycle();
+ }
+
 }

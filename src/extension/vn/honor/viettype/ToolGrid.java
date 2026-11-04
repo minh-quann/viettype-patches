@@ -62,7 +62,8 @@ public final class ToolGrid {
   if(label.getPaddingLeft()!=0||label.getPaddingTop()!=0||label.getPaddingRight()!=0||label.getPaddingBottom()!=0)label.setPadding(0,0,0,0);
   if(Build.VERSION.SDK_INT>=23)label.setBreakStrategy(0);
   if(Build.VERSION.SDK_INT>=26){int low=Math.round(9*label.getResources().getDisplayMetrics().scaledDensity),high=Math.round(12*label.getResources().getDisplayMetrics().scaledDensity);if(label.getAutoSizeTextType()!=1||label.getAutoSizeMinTextSize()!=low||label.getAutoSizeMaxTextSize()!=high)label.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,TypedValue.COMPLEX_UNIT_SP);}else{float px=11*label.getResources().getDisplayMetrics().scaledDensity;if(label.getTextSize()!=px)label.setTextSize(TypedValue.COMPLEX_UNIT_SP,11);}
-  
+  if(label.getLayoutParams()!=null&&label.getLayoutParams().height<=0){label.getLayoutParams().height=ClipboardExtras.dp(label,32);}
+ 
  }
  static void size(View view,int width,int height,int top,int bottom,int side){ViewGroup.LayoutParams p=view.getLayoutParams();if(p==null)return;boolean changed=p.width!=width||p.height!=height;p.width=width;p.height=height;if(p instanceof ViewGroup.MarginLayoutParams){ViewGroup.MarginLayoutParams m=(ViewGroup.MarginLayoutParams)p;changed|=m.topMargin!=top||m.bottomMargin!=bottom||m.leftMargin!=side||m.rightMargin!=side;m.topMargin=top;m.bottomMargin=bottom;m.leftMargin=side;m.rightMargin=side;m.setMarginStart(side);m.setMarginEnd(side);}if(changed)view.setLayoutParams(p);}
 }

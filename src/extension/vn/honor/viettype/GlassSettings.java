@@ -20,50 +20,11 @@ public final class GlassSettings extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        setTitle("Liquid Glass");
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFitsSystemWindows(true);
-        LinearLayout body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setBackgroundColor(AppSettingsUi.background(this));
-        int pad = NativeSettings.px(this, 18);
-        body.setPadding(pad, pad, pad, pad);
-        scroll.addView(body);
-        setContentView(scroll);
-        TextView title = new TextView(this);
-        title.setText("Liquid Glass");
-        title.setTextSize(22);
-        title.setTextColor(AppSettingsUi.text(this));
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setPadding(0, 0, 0, NativeSettings.px(this, 12));
-        body.addView(title);
-        preview = new LiquidGlass(this);
-        body.addView(preview, new LinearLayout.LayoutParams(-1, NativeSettings.px(this, 160)));
-        setPreview(sample());
-        controls = new LinearLayout(this);
-        controls.setOrientation(LinearLayout.VERTICAL);
-        body.addView(controls);
-        addSliders();
-        addButton(body, "Khôi phục mặc định", () -> {
-            LiquidGlassControls.restoreDefaults(controls);
-            controls.removeAllViews();
-            addSliders();
-            preview.invalidate();
-            KeyboardGlass.refresh();
-        });
-        addButton(body, "Chọn ảnh xem thử", () -> startActivityForResult(
-            new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), IMAGE));
-
-        boolean enabled = LiquidGlass.refractionEnabled(this);
-        TextView info = NativeSettings.text(this, enabled
-            ? "Nền trực tiếp · Chọn Một ứng dụng trong hộp thoại Android."
-            : "Bật Liquid Glass ở cài đặt kính để dùng nền trực tiếp.",
-            13, AppSettingsUi.secondary(this));
-        body.addView(info);
-        Button start = addButton(body, "Chọn ứng dụng làm nền trực tiếp", this::requestSharing);
-        start.setEnabled(Build.VERSION.SDK_INT >= 34 && preview.available() && enabled);
-        addButton(body, "Dừng nền trực tiếp", () -> stopService(new Intent(this, GlassCapture.class)));
-        addButton(body, "Quay lại", this::finish);
+        Intent main = new Intent();
+        main.setClassName(getPackageName(), "com.tencent.wetype.plugin.hld.reactnative.activity.ImeMainSettingActivity");
+        main.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        startActivity(main);
+        finish();
     }
 
     private void addSliders() {

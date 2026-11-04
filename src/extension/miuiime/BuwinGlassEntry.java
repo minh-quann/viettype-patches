@@ -48,29 +48,58 @@ public final class BuwinGlassEntry {
             int pad = dp(activity, 20);
             section.setPadding(pad, dp(activity, 5), pad, dp(activity, 8));
             SharedPreferences settings = activity.getSharedPreferences("buwin_liquid_glass", Context.MODE_MULTI_PROCESS);
+            boolean isEnabled = settings.getBoolean("refraction_enabled", false);
             Switch enable = new Switch(activity);
             enable.setText("Liquid Glass");
             enable.setTextColor(text);
             enable.setTypeface(null, Typeface.BOLD);
             enable.setMinHeight(dp(activity, 44));
-            enable.setChecked(settings.getBoolean("refraction_enabled", false));
+            enable.setChecked(isEnabled);
             enable.setEnabled(android.os.Build.VERSION.SDK_INT >= 34);
-            enable.setOnCheckedChangeListener((view, checked) -> {
-                settings.edit().putBoolean("refraction_enabled", checked).commit();
-                if (!checked) activity.stopService(new Intent()
-                    .setClassName(activity.getPackageName(), "vn.honor.viettype.GlassCapture"));
-            });
             section.addView(enable);
+
+            // Inline expansion area inside the settings dialog instead of opening a popup
+            LinearLayout expanded = new LinearLayout(activity);
+            expanded.setOrientation(LinearLayout.VERTICAL);
+            expanded.setVisibility(isEnabled ? View.VISIBLE : View.GONE);
+
+            LinearLayout sliders = new LinearLayout(activity);
+            sliders.setOrientation(LinearLayout.VERTICAL);
+            expanded.addView(sliders);
+            app.buwin.glass.LiquidGlassControls.addStyled(sliders, text, accent,
+                () -> vn.honor.viettype.KeyboardGlass.refresh(),
+                app.buwin.glass.LiquidGlass.Control.AMOUNT,
+                app.buwin.glass.LiquidGlass.Control.DISPERSION,
+                app.buwin.glass.LiquidGlass.Control.BLUR);
+
             TextView advanced = new TextView(activity);
-            advanced.setText("Cài đặt Liquid Glass  ›");
+            advanced.setText("Mở toàn bộ cài đặt bàn phím  ›");
             advanced.setTextColor(accent);
             advanced.setTextSize(14);
             advanced.setGravity(Gravity.CENTER_VERTICAL);
             advanced.setMinHeight(dp(activity, 42));
             advanced.setFocusable(true);
-            advanced.setOnClickListener(view -> activity.startActivity(new Intent()
-                .setClassName(activity.getPackageName(), "vn.honor.viettype.GlassSettings")));
-            section.addView(advanced, new LinearLayout.LayoutParams(-1, -2));
+            advanced.setOnClickListener(view -> {
+                dialog.dismiss();
+                activity.startActivity(new Intent().setClassName(activity.getPackageName(),
+                    "com.tencent.wetype.plugin.hld.reactnative.activity.ImeMainSettingActivity"));
+            });
+            expanded.addView(advanced, new LinearLayout.LayoutParams(-1, -2));
+
+            enable.setOnCheckedChangeListener((view, checked) -> {
+                settings.edit().putBoolean("refraction_enabled", checked).commit();
+                expanded.setVisibility(checked ? View.VISIBLE : View.GONE);
+                if (checked) {
+                    vn.honor.viettype.KeyboardGlass.refresh();
+                } else {
+                    activity.stopService(new Intent()
+                        .setClassName(activity.getPackageName(), "vn.honor.viettype.GlassCapture"));
+                    vn.honor.viettype.KeyboardGlass.clear();
+                    vn.honor.viettype.KeyboardGlass.refresh();
+                }
+            });
+
+            section.addView(expanded, new LinearLayout.LayoutParams(-1, -2));
             layout.addView(section, new LinearLayout.LayoutParams(-1, -2));
             frame.addView(layout, new FrameLayout.LayoutParams(-1, -1));
         } catch (RuntimeException error) {

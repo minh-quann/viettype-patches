@@ -188,6 +188,8 @@ public final class Vietnamese {
         return inline != null ? inline : s == null ? null : s.getCurrentInputConnection();
     }
 
+    static boolean hasTypingWord() { return raw.length() != 0; }
+
     private static void clear() { raw.setLength(0); rendered = ""; deleting = false; committedWord = false; }
 
     public static void finish() {
@@ -290,6 +292,7 @@ public final class Vietnamese {
         InputConnection ic = connection();
         if (!active() || ic == null || text == null || text.isEmpty()) return false;
         forgetSpacedWord();
+        boolean wroteLetter = false;
         ic.beginBatchEdit();
         try {
             for (int i = 0; i < text.length(); i++) {
@@ -311,9 +314,11 @@ public final class Vietnamese {
                         ic.finishComposingText();
                         clear();
                         if(!commitText(ic,String.valueOf(c)))return i>0;
+                        wroteLetter = true;
                         if(expected>=0)expected++;
                         continue;
                     }
+                    wroteLetter = true;
                     if (expected >= 0) expected += rendered.length() - previous.length();
                 } else {
                     String resumeRaw = c == ' ' ? raw.toString() : "";
@@ -332,7 +337,10 @@ public final class Vietnamese {
                     }
                 }
             }
-        } finally { ic.endBatchEdit(); }
+        } finally {
+            ic.endBatchEdit();
+            if (wroteLetter) AutoCaps.consumeLetter();
+        }
         AutoCaps.schedule();
         suggestionHandler.removeCallbacks(refreshAfterTyping);
         suggestionHandler.postDelayed(refreshAfterTyping,32);
@@ -432,7 +440,7 @@ public final class Vietnamese {
             nativeCandidateView = new WeakReference<>(cv);
         }
         loadDictionary(service.getApplicationContext());
-        return original;
+        return KeyboardGlass.wrap(original);
     }
 
     private static View findCandidateView(View view) {
@@ -514,7 +522,12 @@ public final class Vietnamese {
             if(!NativeSettings.get("a3","O1",true))return new ArrayList<>();
             InputConnection input=connection();
             CharSequence before=input==null?null:input.getTextBeforeCursor(256,0);
-            return contextualPredictions(before);
+            List<String> contextual = contextualPredictions(before);
+            if (!contextual.isEmpty()) return contextual;
+            if (learnAllowed && personal != null && previousWord != null && !previousWord.isEmpty()) {
+                return personal.suggest("", previousWord, 7);
+            }
+            return contextual;
         }
         LinkedHashSet<String> ranked=new LinkedHashSet<>();
         if(raw.length()>0)ranked.add(rendered);

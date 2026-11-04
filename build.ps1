@@ -15,7 +15,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Translation validation failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Dictionary indexing failed' }
 & python -X utf8 scripts\translate_hbc.py
 if ($LASTEXITCODE -ne 0) { throw 'Hermes localization failed' }
-$extensionSources = @(Get-ChildItem src\extension -Recurse -Filter '*.java' | ForEach-Object FullName)
+$extensionSources = @(Get-ChildItem src\extension, ..\..\..\shared\glass-core\src\main\java -Recurse -Filter '*.java' | ForEach-Object FullName)
 & javac -encoding UTF-8 --release 8 -cp $androidJar -d build\extension @extensionSources
 if ($LASTEXITCODE -ne 0) { throw 'Extension compilation failed' }
 & jar cf build\extension.jar -C build\extension .

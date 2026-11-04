@@ -36,6 +36,7 @@ public final class GlassSettingsEntry {
     private static final int IMAGE_REQUEST = 17;
 
     private static WeakReference<LiquidGlass> activePreview = new WeakReference<>(null);
+    private static WeakReference<android.widget.ImageView> activeBackdrop = new WeakReference<>(null);
 
     public static void attach(Activity activity) {
         View root = activity.findViewById(android.R.id.content);
@@ -121,6 +122,9 @@ public final class GlassSettingsEntry {
         }
         toggle.setContentDescription("Liquid Glass");
         toggleRow.addView(toggle, new LinearLayout.LayoutParams(-2, -2));
+        toggleRow.setClickable(true);
+        toggleRow.setFocusable(true);
+        toggleRow.setOnClickListener(v -> toggle.setChecked(!toggle.isChecked()));
         glassCard.addView(toggleRow);
 
         // Expanded Area (Preview, Sliders, Actions)
@@ -153,17 +157,63 @@ public final class GlassSettingsEntry {
             previewFrame.setClipToOutline(true);
         }
 
+        // Full-frame backdrop background
+        android.widget.ImageView backdropView = new android.widget.ImageView(activity);
+        backdropView.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        Bitmap sampleBmp = sample();
+        backdropView.setImageBitmap(sampleBmp);
+        activeBackdrop = new WeakReference<>(backdropView);
+        previewFrame.addView(backdropView, new FrameLayout.LayoutParams(-1, -1));
+
+        // Floating interactive Liquid Glass element
         LiquidGlass preview = new LiquidGlass(activity);
         activePreview = new WeakReference<>(preview);
-        Bitmap sampleBmp = sample();
+        preview.setBackdropAnchor(previewFrame);
         preview.backdrop(sampleBmp, sampleBmp.getWidth(), sampleBmp.getHeight(), 0, 0, true);
-        previewFrame.addView(preview, new FrameLayout.LayoutParams(-1, dp(activity, 160)));
-        expandedArea.addView(previewFrame);
+        FrameLayout.LayoutParams glassLp = new FrameLayout.LayoutParams(
+            dp(activity, 220), dp(activity, 74), Gravity.CENTER);
+        previewFrame.addView(preview, glassLp);
+
+        // Drag gesture to move the glass element over the backdrop
+        preview.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    v.setTag(new float[]{event.getRawX() - v.getTranslationX(), event.getRawY() - v.getTranslationY()});
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                    return true;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    float[] origin = (float[]) v.getTag();
+                    if (origin != null) {
+                        float dx = event.getRawX() - origin[0];
+                        float dy = event.getRawY() - origin[1];
+                        int maxW = (previewFrame.getWidth() - v.getWidth()) / 2;
+                        int maxH = (previewFrame.getHeight() - v.getHeight()) / 2;
+                        if (maxW > 0) dx = Math.max(-maxW, Math.min(maxW, dx));
+                        if (maxH > 0) dy = Math.max(-maxH, Math.min(maxH, dy));
+                        v.setTranslationX(dx);
+                        v.setTranslationY(dy);
+                        v.invalidate();
+                    }
+                    return true;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    v.getParent().requestDisallowInterceptTouchEvent(false);
+                    return true;
+            }
+            return false;
+        });
+
+        expandedArea.addView(previewFrame, new LinearLayout.LayoutParams(-1, dp(activity, 160)));
+
+        TextView hint = NativeSettings.text(activity, "✦ Chạm và kéo thanh kính để xem hiệu ứng khúc xạ di chuyển", 12, muted);
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(0, dp(activity, 4), 0, dp(activity, 2));
+        expandedArea.addView(hint);
 
         // Sliders Section
         TextView slidersHeading = NativeSettings.text(activity, "Tùy chỉnh khúc xạ", 14, ink);
         slidersHeading.setTypeface(null, Typeface.BOLD);
-        slidersHeading.setPadding(0, dp(activity, 14), 0, dp(activity, 4));
+        slidersHeading.setPadding(0, dp(activity, 12), 0, dp(activity, 4));
         expandedArea.addView(slidersHeading);
 
         LinearLayout sliders = new LinearLayout(activity);
@@ -188,6 +238,9 @@ public final class GlassSettingsEntry {
             LiquidGlassControls.restoreDefaults(activity);
             sliders.removeAllViews();
             addSliders(sliders, ink, muted, accent, onControlChanged);
+            preview.setTranslationX(0);
+            preview.setTranslationY(0);
+            backdropView.setImageBitmap(sampleBmp);
             preview.backdrop(sampleBmp, sampleBmp.getWidth(), sampleBmp.getHeight(), 0, 0, true);
             preview.invalidate();
             KeyboardGlass.refresh();
@@ -336,6 +389,10 @@ public final class GlassSettingsEntry {
                 LiquidGlass preview = activePreview.get();
                 if (preview != null) {
                     preview.backdrop(image, image.getWidth(), image.getHeight(), 0, 0, true);
+                }
+                android.widget.ImageView backdrop = activeBackdrop.get();
+                if (backdrop != null) {
+                    backdrop.setImageBitmap(image);
                 }
             } catch (Exception error) {
                 Toast.makeText(activity, "Không mở được ảnh", Toast.LENGTH_SHORT).show();

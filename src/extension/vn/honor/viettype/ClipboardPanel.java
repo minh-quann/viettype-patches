@@ -28,12 +28,139 @@ public final class ClipboardPanel {
   finishSelection(b);
   ScreenshotStore.io.execute(()->{
    for(Entry e:items){
-    if(delete){if(e.image)ScreenshotStore.remove(e.id());else ClipboardHistory.remove(e.id());}
-    else if(!e.pinned()){if(e.image)ScreenshotStore.pin(e.id());else ClipboardHistory.pin(e.id());}
+    applyItemAction(e, delete);
    }
    changed();
   });
  }
+ static void applyItemAction(Entry entry, boolean delete) {
+  if (delete) {
+   if (entry.image) ScreenshotStore.remove(entry.id());
+   else ClipboardHistory.remove(entry.id());
+  } else {
+   if (entry.image) ScreenshotStore.ensurePinned(entry.id());
+   else ClipboardHistory.ensurePinned(entry.id());
+  }
+ }
+
+ static final class SwipeRow extends LinearLayout {
+  private final Binding binding;
+  private final Entry entry;
+  private final int slop, threshold;
+  private final Paint reveal = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final ClipboardExtras.ActionIcon trash = new ClipboardExtras.ActionIcon("Xóa");
+  private final ClipboardExtras.PinIcon pin = new ClipboardExtras.PinIcon(true);
+  private float startX, startY;
+  private boolean dragging, rejected;
+
+  SwipeRow(Context context, Binding binding, Entry entry) {
+   super(context);
+   this.binding = binding;
+   this.entry = entry;
+   slop = ViewConfiguration.get(context).getScaledTouchSlop();
+   threshold = ClipboardExtras.dp(this, 56);
+  }
+
+  @Override public boolean onInterceptTouchEvent(MotionEvent event) {
+   switch (event.getActionMasked()) {
+    case MotionEvent.ACTION_DOWN:
+     resetSlide(false);
+     startX = event.getX();
+     startY = event.getY();
+     dragging = false;
+     rejected = !binding.selected.isEmpty();
+     break;
+    case MotionEvent.ACTION_MOVE:
+     if (rejected || !binding.selected.isEmpty()) break;
+     float dx = Math.abs(event.getX() - startX);
+     float dy = Math.abs(event.getY() - startY);
+     if (dy > slop && dy >= dx) rejected = true;
+     if (dx > slop && dx > dy * 1.25f) {
+      dragging = true;
+      getParent().requestDisallowInterceptTouchEvent(true);
+      slide(event.getX() - startX);
+      return true;
+     }
+     break;
+    case MotionEvent.ACTION_POINTER_DOWN:
+     rejected = true;
+     break;
+   }
+   return super.onInterceptTouchEvent(event);
+  }
+
+  @Override public boolean onTouchEvent(MotionEvent event) {
+   if (!dragging) return super.onTouchEvent(event);
+   float dx = event.getX() - startX;
+   switch (event.getActionMasked()) {
+    case MotionEvent.ACTION_MOVE:
+     if (!rejected) slide(dx);
+     break;
+    case MotionEvent.ACTION_POINTER_DOWN:
+     rejected = true;
+     resetSlide(true);
+     break;
+    case MotionEvent.ACTION_UP:
+     if (!rejected && binding.selected.isEmpty() && Math.abs(dx) >= threshold) {
+      ScreenshotStore.io.execute(() -> {
+       applyItemAction(entry, dx > 0);
+       changed();
+      });
+     }
+     // Fall through to clear the drag on release as well as cancellation.
+    case MotionEvent.ACTION_CANCEL:
+     resetSlide(true);
+     dragging = false;
+     break;
+   }
+   return true;
+  }
+
+  private void slide(float dx) {
+   float limit = Math.min(getWidth(), threshold * 1.4f);
+   getChildAt(0).setTranslationX(Math.max(-limit, Math.min(dx, limit)));
+   invalidate();
+  }
+
+  private void resetSlide(boolean animate) {
+   View row = getChildAt(0);
+   row.animate().cancel();
+   if (animate && row.getTranslationX() != 0) {
+    row.animate().translationX(0).setDuration(140).setUpdateListener(animation -> invalidate()).start();
+   } else {
+    row.setTranslationX(0);
+    invalidate();
+   }
+  }
+
+  @Override protected void dispatchDraw(Canvas canvas) {
+   View row = getChildAt(0);
+   float dx = row.getTranslationX();
+   if (dx != 0) {
+    boolean delete = dx > 0;
+    float edge = delete ? row.getLeft() : row.getRight();
+    float left = delete ? edge : edge + dx;
+    float right = delete ? edge + dx : edge;
+    canvas.save();
+    canvas.clipRect(left, row.getTop(), right, row.getBottom());
+    boolean armed = Math.abs(dx) >= threshold;
+    reveal.setColor(delete ? (armed ? 0x50ff484f : 0x28ff484f)
+        : (armed ? 0x504da3ff : 0x284da3ff));
+    float radius = ClipboardExtras.dp(this, 14);
+    canvas.drawRoundRect(left, row.getTop(), right, row.getBottom(), radius, radius, reveal);
+    android.graphics.drawable.Drawable icon = delete ? trash : pin;
+    int half = ClipboardExtras.dp(this, 11);
+    int centerX = Math.round((left + right) / 2);
+    int centerY = (row.getTop() + row.getBottom()) / 2;
+    icon.setBounds(centerX - half, centerY - half, centerX + half, centerY + half);
+    icon.draw(canvas);
+    canvas.restore();
+   }
+   super.dispatchDraw(canvas);
+  }
+
+ }
+
  static void select(Binding b,Entry e){
   if(b.selected.remove(e.id())==null)b.selected.put(e.id(),e);
   if(b.selected.isEmpty()){finishSelection(b);return;}
@@ -60,7 +187,7 @@ public final class ClipboardPanel {
   public void setColorFilter(ColorFilter filter){}
   public int getOpacity(){return PixelFormat.TRANSLUCENT;}
  }
- static final class Adapter extends BaseAdapter {Binding binding;List<Entry> items=new ArrayList<>();Adapter(Binding b){binding=b;}public int getCount(){return items.size();}public Object getItem(int p){return items.get(p);}public long getItemId(int p){return p;}public View getView(int position,View reused,ViewGroup parent){Entry e=items.get(position);Context c=parent.getContext();LinearLayout row=new LinearLayout(c);row.setGravity(Gravity.CENTER_VERTICAL);int p=ClipboardExtras.dp(parent,12);row.setPadding(p,p,p,p);boolean dark=PopupSkin.dark(parent);android.graphics.drawable.GradientDrawable bg=ClipboardExtras.pill(dark?0x22444444:0x22777777);bg.setCornerRadius(ClipboardExtras.dp(parent,16));row.setBackground(bg);LinearLayout outer=new LinearLayout(c);outer.setPadding(0,0,0,ClipboardExtras.dp(parent,8));outer.addView(row,new LinearLayout.LayoutParams(-1,-2));
+ static final class Adapter extends BaseAdapter {Binding binding;List<Entry> items=new ArrayList<>();Adapter(Binding b){binding=b;}public int getCount(){return items.size();}public Object getItem(int p){return items.get(p);}public long getItemId(int p){return p;}public View getView(int position,View reused,ViewGroup parent){Entry e=items.get(position);Context c=parent.getContext();LinearLayout row=new LinearLayout(c);row.setGravity(Gravity.CENTER_VERTICAL);int p=ClipboardExtras.dp(parent,12);row.setPadding(p,p,p,p);boolean dark=PopupSkin.dark(parent);android.graphics.drawable.GradientDrawable bg=ClipboardExtras.pill(dark?0x22444444:0x22777777);bg.setCornerRadius(ClipboardExtras.dp(parent,16));row.setBackground(bg);LinearLayout outer=new SwipeRow(c,binding,e);outer.setPadding(0,0,0,ClipboardExtras.dp(parent,8));outer.addView(row,new LinearLayout.LayoutParams(-1,-2));
   if(e.image){ImageView image=new ImageView(c);image.setScaleType(ImageView.ScaleType.FIT_CENTER);int size=ClipboardExtras.dp(parent,76);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(size,size);ip.setMarginEnd(p);row.addView(image,ip);thumbnail(image,e.record.optString("path"));}
   LinearLayout labels=new LinearLayout(c);labels.setOrientation(1);TextView body=NativeSettings.text(c,e.image?"Ảnh chụp màn hình":e.record.optString("text"),15,PopupSkin.color(parent,"ime_key_text_color",0xffeeeeee));body.setMaxLines(4);body.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(body);TextView date=NativeSettings.text(c,android.text.format.DateFormat.format("dd/MM HH:mm",e.date()).toString(),11,PopupSkin.secondary(parent));date.setPadding(0,p/2,0,0);labels.addView(date);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));ImageButton pin=new ImageButton(c);pin.setImageDrawable(new ClipboardExtras.PinIcon(e.pinned()));pin.setPadding(p,p,p,p);pin.setBackgroundColor(0);pin.setContentDescription(e.pinned()?"Bỏ ghim":"Ghim");row.addView(pin,new LinearLayout.LayoutParams(ClipboardExtras.dp(parent,44),ClipboardExtras.dp(parent,44)));if(!binding.selected.isEmpty()){
    pin.setImageDrawable(new SelectionMark(binding.selected.containsKey(e.id())));

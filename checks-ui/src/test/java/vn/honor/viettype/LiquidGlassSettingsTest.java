@@ -149,4 +149,48 @@ public class LiquidGlassSettingsTest {
         GlassSettingsEntry.handleActivityResult(activity, 16, Activity.RESULT_CANCELED, null);
         GlassSettingsEntry.handleActivityResult(activity, 17, Activity.RESULT_OK, new Intent());
     }
+
+    @Test
+    public void buwinGlassEntryExpandsInlineInsideDialogWithoutPopup() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        android.app.Dialog dialog = new android.app.Dialog(activity);
+        FrameLayout content = new FrameLayout(activity);
+        content.setId(android.R.id.content);
+        View placeholder = new View(activity);
+        content.addView(placeholder);
+        dialog.setContentView(content);
+
+        SharedPreferences settings = activity.getSharedPreferences("buwin_liquid_glass", Context.MODE_MULTI_PROCESS);
+        settings.edit().putBoolean("refraction_enabled", false).commit();
+
+        miuiime.BuwinGlassEntry.attach(dialog);
+
+        View root = dialog.findViewById(android.R.id.content);
+        assertNotNull(root);
+        View section = root.findViewWithTag("buwin.kyant.dialog");
+        assertNotNull("Section must be attached to dialog", section);
+        assertTrue(section instanceof LinearLayout);
+        LinearLayout sectionLayout = (LinearLayout) section;
+
+        Switch toggle = null;
+        LinearLayout expanded = null;
+        for (int i = 0; i < sectionLayout.getChildCount(); i++) {
+            View v = sectionLayout.getChildAt(i);
+            if (v instanceof Switch) toggle = (Switch) v;
+            else if (v instanceof LinearLayout) expanded = (LinearLayout) v;
+        }
+        assertNotNull("Switch must exist in dialog section", toggle);
+        assertNotNull("Inline expanded area must exist in dialog section", expanded);
+        assertEquals(View.GONE, expanded.getVisibility());
+
+        // Toggle on: should expand inline inside the dialog
+        toggle.setChecked(true);
+        assertEquals(View.VISIBLE, expanded.getVisibility());
+        assertTrue(settings.getBoolean("refraction_enabled", false));
+
+        // Toggle off: collapses
+        toggle.setChecked(false);
+        assertEquals(View.GONE, expanded.getVisibility());
+        assertFalse(settings.getBoolean("refraction_enabled", false));
+    }
 }

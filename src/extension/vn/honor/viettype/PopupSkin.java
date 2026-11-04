@@ -10,8 +10,64 @@ public final class PopupSkin {
  static boolean dark(View view){return Color.luminance(color(view,"ime_key_text_color",(view.getResources().getConfiguration().uiMode&48)==32?-1:0xff202124))>.5;}
  static Context context(View view){return new android.view.ContextThemeWrapper(view.getContext(),dark(view)?android.R.style.Theme_DeviceDefault:android.R.style.Theme_DeviceDefault_Light);}
  static int secondary(View view){int text=color(view,"ime_key_text_color",dark(view)?-1:0xff202124);return Color.argb(180,Color.red(text),Color.green(text),Color.blue(text));}
- public static int actionWidth(Object popup){if(!(popup instanceof View))return 0;try{String type=String.valueOf(ClipboardExtras.call(popup,"getFloatViewType"));if(!type.equals("RECALL")&&!type.equals("CLEAR_ALL"))return 0;View view=(View)popup;Paint paint=new Paint(3);paint.setTextSize(15*view.getResources().getDisplayMetrics().scaledDensity);String label=type.equals("RECALL")?"Hoàn tác":"Xóa";return Math.max(ClipboardExtras.dp(view,96),(int)Math.ceil(paint.measureText(label))+ClipboardExtras.dp(view,52));}catch(Exception ignored){return 0;}}
- public static void fit(Object object){if(!(object instanceof View))return;View view=(View)object;if(!(view.getParent() instanceof View))return;try{String type=String.valueOf(ClipboardExtras.call(object,"getFloatViewType"));View parent=(View)view.getParent();boolean action=type.equals("RECALL")||type.equals("CLEAR_ALL");boolean preview=type.equals("SYMBOL_SINGLE")||type.equals("SYMBOL_HOVER");if(preview){view.setPivotX(view.getWidth()/2f);view.setPivotY(view.getHeight());view.setScaleX(.9f);view.setScaleY(.9f);}if(action){int margin=ClipboardExtras.dp(view,6);float x=Math.max(margin,Math.min(view.getLeft(),parent.getWidth()-view.getWidth()-margin));float y=Math.max(margin,Math.min(view.getTop(),parent.getHeight()-view.getHeight()-margin));view.setTranslationX(x-view.getLeft());view.setTranslationY(y-view.getTop());}}catch(Exception ignored){}}
+ public static boolean clearAllIcon(int icon) { return icon == 2131231198; }
+
+ public static int actionWidth(Object popup) {
+  if (!(popup instanceof View)) return 0;
+  try {
+   View view = (View) popup;
+   String type = String.valueOf(ClipboardExtras.call(popup, "getFloatViewType"));
+   if (type.equals("CLEAR_ALL")) return ClipboardExtras.dp(view, 42);
+   if (type.equals("RECALL")) {
+    Paint paint = new Paint(3);
+    paint.setTextSize(15 * view.getResources().getDisplayMetrics().scaledDensity);
+    return Math.max(ClipboardExtras.dp(view, 96),
+        (int) Math.ceil(paint.measureText("Hoàn tác")) + ClipboardExtras.dp(view, 52));
+   }
+  } catch (Exception ignored) {}
+  return 0;
+ }
+
+ public static void fit(Object object) {
+  if (!(object instanceof View)) return;
+  View view = (View) object;
+  if (!(view.getParent() instanceof View)) return;
+  try {
+   String type = String.valueOf(ClipboardExtras.call(object, "getFloatViewType"));
+   View parent = (View) view.getParent();
+   if (type.equals("SYMBOL_SINGLE") || type.equals("SYMBOL_HOVER")) {
+    view.setPivotX(view.getWidth() / 2f);
+    view.setPivotY(view.getHeight());
+    view.setScaleX(.9f);
+    view.setScaleY(.9f);
+   }
+   if (!type.equals("CLEAR_ALL") && !type.equals("RECALL")) return;
+   int margin = ClipboardExtras.dp(view, 6);
+   int left = view.getLeft(), top = view.getTop();
+   if (type.equals("CLEAR_ALL")) {
+    Rect anchor = (Rect) ClipboardExtras.call(object, "getAnchorBounds");
+    if (anchor != null) {
+     int[] position = new int[2];
+     parent.getLocationInWindow(position);
+     left = anchor.right - position[0] - view.getWidth();
+     top = anchor.top - position[1] - view.getHeight() - margin;
+    }
+    View icon = view.findViewById(3);
+    if (icon != null) {
+     int[] iconPosition = new int[2], popupPosition = new int[2];
+     icon.getLocationInWindow(iconPosition);
+     view.getLocationInWindow(popupPosition);
+     icon.setTranslationX(icon.getTranslationX()
+         + popupPosition[0] + (view.getWidth() - icon.getWidth()) / 2f - iconPosition[0]);
+    }
+    view.setContentDescription("Vuốt lên để xóa tất cả");
+   }
+   int x = Math.max(margin, Math.min(left, parent.getWidth() - view.getWidth() - margin));
+   int y = Math.max(margin, Math.min(top, parent.getHeight() - view.getHeight() - margin));
+   view.setTranslationX(x - view.getLeft());
+   view.setTranslationY(y - view.getTop());
+  } catch (Exception ignored) {}
+ }
  static float nativeRadius(View view){float radius=keyRadius>0?keyRadius:ClipboardExtras.dp(view,8);try{Class<?> q=Class.forName("com.tencent.wetype.plugin.hld.floatview.q");Object config=ClipboardExtras.call(q.getField("a").get(null),"t");radius=((Number)ClipboardExtras.call(config,"h")).floatValue();}catch(Exception ignored){}return radius;}
  static Drawable rounded(View view){
   android.graphics.drawable.GradientDrawable surface=new android.graphics.drawable.GradientDrawable();

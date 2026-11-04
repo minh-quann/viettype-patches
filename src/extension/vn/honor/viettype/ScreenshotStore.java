@@ -17,7 +17,9 @@ public final class ScreenshotStore {
  static void schedule(){main.removeCallbacks(task);main.postDelayed(task,800);}
  public static boolean isScreenshot(String name,String path){String s=((name==null?"":name)+" "+(path==null?"":path)).toLowerCase(Locale.ROOT);return s.contains("screenshot")||s.contains("screen_shot")||s.contains("screen-shot")||s.contains("截屏")||s.contains("截图");}
  public static synchronized JSONArray list(){try{return new JSONArray(read(file("index.json"),"[]"));}catch(Exception e){return new JSONArray();}}
- public static synchronized void pin(String path){try{JSONArray a=list();for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);if(path.equals(r.optString("path")))r.put("pinned",!r.optBoolean("pinned"));}write(file("index.json"),a.toString());}catch(Exception e){android.util.Log.e("VietType","Screenshot pin failed",e);}}
+ public static void pin(String path){updatePin(path,false);}
+ static void ensurePinned(String path){updatePin(path,true);}
+ private static synchronized void updatePin(String path, boolean forcePinned){try{JSONArray a=list();for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);if(path.equals(r.optString("path"))){if(forcePinned&&r.optBoolean("pinned"))return;r.put("pinned",forcePinned||!r.optBoolean("pinned"));break;}}write(file("index.json"),a.toString());}catch(Exception e){android.util.Log.e("VietType","Screenshot pin failed",e);}}
  public static synchronized void remove(String path){try{JSONArray a=list(),b=new JSONArray();for(int i=0;i<a.length();i++){JSONObject r=a.getJSONObject(i);if(path.equals(r.optString("path"))){File f=new File(path);if(f.getCanonicalFile().getParentFile().equals(dir().getCanonicalFile()))f.delete();}else b.put(r);}write(file("index.json"),b.toString());}catch(Exception e){android.util.Log.e("VietType","Screenshot deletion failed",e);}}
  public static synchronized void scan(){
   if(!enabled()||!permitted())return;

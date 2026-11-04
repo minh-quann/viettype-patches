@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd /home/quan/Honor/Keyboard/viettype-patches
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
-toolsDir="/home/quan/Honor/Keyboard/tools"
+toolsDir="$(cd -- ../tools && pwd)"
 cliJar="$toolsDir/morphe-cli.jar"
 r8Jar="$toolsDir/r8.jar"
 androidJar="$toolsDir/platform34/android-34/android.jar"
@@ -17,7 +17,7 @@ python3 scripts/prepare_lexicon.py
 python3 scripts/translate_hbc.py
 
 echo "Step 2: Compile extension..."
-find src/extension -name "*.java" > /tmp/ext_sources.txt
+find src/extension ../../../shared/glass-core/src/main/java -name "*.java" > /tmp/ext_sources.txt
 javac -encoding UTF-8 --release 8 -cp "$androidJar" -d build/extension @/tmp/ext_sources.txt
 jar cf build/extension.jar -C build/extension .
 java -cp "$r8Jar" com.android.tools.r8.D8 --release --min-api 24 --lib "$androidJar" --output build/extension-dex build/extension.jar

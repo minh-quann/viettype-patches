@@ -25,6 +25,7 @@ public final class KeyGestures {
   bounds=keyRect(key);
  }
  public static boolean touch(Object keyboard,View touched,MotionEvent event){if(forwarding||!(keyboard instanceof View)||event==null)return false;View view=(View)keyboard;int action=event.getActionMasked();
+  if(KeyProximity.dispatch(view,touched,event))return true;
   if(RollingKeys.touch(view,touched,event))return true;
   if(action==MotionEvent.ACTION_DOWN){
    if(kind!=0)cancel();
