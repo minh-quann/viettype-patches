@@ -30,8 +30,7 @@ public final class StripFeatureDex {
     private static final String UPGRADE = "Lcom/tencent/upgrade/ui/UpgradeActiveActivity;";
     private static final Pattern DEX = Pattern.compile("classes(?:[0-9]+)?\\.dex");
     private static final Set<String> WEB_ACTIVITIES = Set.of(
-        CHAT, HOST + "ui/HldWebViewUI;", HOST + "ui/feedback/HldFeedbackUI;", UPGRADE,
-        HOST + "ui/HldDoublePinSettingActivity;", HOST + "ui/HldWubiSettingActivity;", HOST + "ui/HldWubiSolutionSettingActivity;");
+        CHAT, HOST + "ui/HldWebViewUI;", HOST + "ui/feedback/HldFeedbackUI;", UPGRADE);
     private static final Set<String> CUT_AT_RETURN = Set.of(
         HOST + "aichat/b;->i", HOST + "keyboard/S35RequestAIKeyboard;->a2",
         HOST + "ai/f;->O", HOST + "ai/f;->P", HOST + "settings/b;->v",
@@ -194,10 +193,7 @@ public final class StripFeatureDex {
             || type.startsWith(HOST + "keyboard/selfdraw/HandWriteKeyboard")
             || type.startsWith(HOST + "keyboard/selfdraw/HandWriteFullScreenKeyboard")
             || type.startsWith(HOST + "keyboard/selfdraw/S27HandwriteT9Keyboard")
-            || type.startsWith(HOST + "keyboard/selfdraw/S28HandwriteT26Keyboard")
-            || type.startsWith(HOST + "ui/HldDoublePinSettingActivity")
-            || type.startsWith(HOST + "ui/HldWubiSettingActivity")
-            || type.startsWith(HOST + "ui/HldWubiSolutionSettingActivity");
+            || type.startsWith(HOST + "keyboard/selfdraw/S28HandwriteT26Keyboard");
     }
 
     private static boolean dedicatedKeyboard(String type) {

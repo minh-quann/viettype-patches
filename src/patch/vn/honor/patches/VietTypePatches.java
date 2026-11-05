@@ -640,8 +640,7 @@ public final class VietTypePatches {
             + "invoke-direct {v0}, Lcom/facebook/hermes/reactexecutor/a;-><init>()V\nreturn-object v0");
         String base = "Lcom/tencent/mm/ui/f;";
         String chat = host + "aichat/activity/AiChatActivity;";
-        for (String activity : Arrays.asList(chat, host + "ui/HldWebViewUI;", host + "ui/feedback/HldFeedbackUI;",
-                host + "ui/HldDoublePinSettingActivity;", host + "ui/HldWubiSettingActivity;", host + "ui/HldWubiSolutionSettingActivity;"))
+        for (String activity : Arrays.asList(chat, host + "ui/HldWebViewUI;", host + "ui/feedback/HldFeedbackUI;"))
             closeActivity(ctx,activity,base);
         closeActivity(ctx,"Lcom/tencent/upgrade/ui/UpgradeActiveActivity;","Landroid/app/Activity;");
         for (String lifecycle : Arrays.asList("onResume","onPause","onDestroy"))
