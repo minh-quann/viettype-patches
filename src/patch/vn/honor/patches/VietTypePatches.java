@@ -61,14 +61,6 @@ public final class VietTypePatches {
         return f;
     }
 
-    private static final Set<String> REMOVED_DICTIONARIES = Set.of(
-        "hwd_hand_write.bin", "bwcn.bin", "lmcn.bin", "ap.bin",
-        "noun_tag_dict.bin", "swbd86.bin", "wpen.bin", "wltm.bin",
-        "wtid.bin", "bwcnen.bin", "mdltr.bin", "editpinyin.bin",
-        "editwordt9.bin", "wkvc2e.bin", "rsd.bin", "cell_dict.sc.zh",
-        "cell_dict.ssrc.zh", "wwkvc2e.bin", "ln2py.bin",
-        "akv.bin", "sd.bin", "sw.bin", "stt.bin",
-        "wlwmd.bin", "tcd.bin", "bccn.bin", "tts.bin");
     private static final List<String> EXTRA_REMOVED_FILES = List.of(
         "res/raw/model_16k_20210121_iter07.bin",
         "res/raw/configure_16k_20221221_online.json",
@@ -76,24 +68,11 @@ public final class VietTypePatches {
         "assets/assets/raw/src_setup_setupmain_videos_ime_app_board_banner_voice_no_limit_dark.mp4",
         "assets/raw/src_setup_setupmain_videos_ime_app_board_banner_voice_no_limit.mp4",
         "assets/raw/src_setup_setupmain_videos_ime_app_board_banner_voice_no_limit_dark.mp4");
-    private static final String DICTIONARY_ROOT = "assets/config/beta/";
 
     private static void removeUnusedNativePayloads(ResourcePatchContext ctx) throws IOException {
-        File index = ctx.get(DICTIONARY_ROOT + "index.json", true);
-        com.google.gson.JsonArray dictionaries;
-        try (Reader input = new InputStreamReader(new FileInputStream(index), StandardCharsets.UTF_8)) {
-            dictionaries = new Gson().fromJson(input, com.google.gson.JsonArray.class);
-        }
-        for (int i = dictionaries.size() - 1; i >= 0; i--) {
-            String name = dictionaries.get(i).getAsJsonObject().get("name").getAsString();
-            if (REMOVED_DICTIONARIES.contains(name)) dictionaries.remove(i);
-        }
-        java.nio.file.Files.writeString(index.toPath(), new Gson().toJson(dictionaries), StandardCharsets.UTF_8);
-        for (String dict : REMOVED_DICTIONARIES) {
-            try {
-                ctx.delete(DICTIONARY_ROOT + dict, null);
-            } catch (Exception ignored) {}
-        }
+        // The native engine configures its built-in dictionaries even in Vietnamese mode.
+        // Removing them causes libwxhld wxime_config_dict to dereference a null dictionary.
+        // Keep the original index and all dictionary files together.
         for (String extra : EXTRA_REMOVED_FILES) {
             try {
                 ctx.delete(extra, null);
@@ -238,8 +217,7 @@ public final class VietTypePatches {
             }
         }
         Element root = document.getDocumentElement();
-        for (String perm : Arrays.asList("android.permission.READ_MEDIA_IMAGES", "android.permission.READ_EXTERNAL_STORAGE",
-            "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION")) {
+        for (String perm : Arrays.asList("android.permission.READ_MEDIA_IMAGES", "android.permission.READ_EXTERNAL_STORAGE")) {
             Element p = document.createElement("uses-permission");
             p.setAttribute("android:name", perm);
             root.appendChild(p);
@@ -256,19 +234,12 @@ public final class VietTypePatches {
         nativeSettings.setAttribute("android:screenOrientation","unspecified");
         nativeSettings.setAttribute("android:configChanges","orientation|screenSize|keyboardHidden");
         document.getElementsByTagName("application").item(0).appendChild(nativeSettings);
-        Element application = (Element) document.getElementsByTagName("application").item(0);
-        Element glassSettings = document.createElement("activity");
-        glassSettings.setAttribute("android:name", "vn.honor.viettype.GlassSettings");
-        glassSettings.setAttribute("android:exported", "false");
-        glassSettings.setAttribute("android:process", ":hld");
-        glassSettings.setAttribute("android:theme", "@android:style/Theme.DeviceDefault.Dialog.Alert");
-        application.appendChild(glassSettings);
-        Element glassCapture = document.createElement("service");
-        glassCapture.setAttribute("android:name", "vn.honor.viettype.GlassCapture");
-        glassCapture.setAttribute("android:exported", "false");
-        glassCapture.setAttribute("android:process", ":hld");
-        glassCapture.setAttribute("android:foregroundServiceType", "mediaProjection");
-        application.appendChild(glassCapture);
+        Element gpuProvider = document.createElement("provider");
+        gpuProvider.setAttribute("android:name", "vn.honor.viettype.GlassGpuProvider");
+        gpuProvider.setAttribute("android:authorities", "com.monet.inputmethod.hyper.buwin.gpu");
+        gpuProvider.setAttribute("android:exported", "true");
+        gpuProvider.setAttribute("android:process", ":hld");
+        document.getElementsByTagName("application").item(0).appendChild(gpuProvider);
         Element queries = document.createElement("queries");
         Element intent = document.createElement("intent");
         Element action = document.createElement("action");
@@ -318,30 +289,105 @@ public final class VietTypePatches {
                 return new MethodRewriter(rewriters) {
                     @Override public com.android.tools.smali.dexlib2.iface.Method rewrite(com.android.tools.smali.dexlib2.iface.Method method) {
                         com.android.tools.smali.dexlib2.iface.Method rewritten=super.rewrite(method);
-                        if (method.getDefiningClass().equals("Lmiuiime/he1;") && method.getName().equals("P")
-                            && method.getParameterTypes().size() == 1
-                            && method.getParameterTypes().get(0).toString().equals("Landroid/app/Activity;")) {
+                        if(method.getDefiningClass().equals("Lmiuiime/de1;") && method.getName().equals("<clinit>")) {
+                            var body=new com.android.tools.smali.dexlib2.builder.MutableMethodImplementation(rewritten.getImplementation());
+                            int inserted=0;
+                            for(int i=body.getInstructions().size()-1;i>=0;i--){
+                                Instruction instruction=body.getInstructions().get(i);
+                                if(instruction.getOpcode()!=Opcode.SPUT_OBJECT || !(instruction instanceof ReferenceInstruction))continue;
+                                String field=((ReferenceInstruction)instruction).getReference().toString();
+                                if(!field.equals("Lmiuiime/de1;->a:Ljava/util/List;"))continue;
+                                int register=((OneRegisterInstruction)instruction).getRegisterA();
+                                var entry=new com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference(
+                                    "Lmiuiime/BuwinGlassEntry;","keyColors",List.of("Ljava/util/List;"),"Ljava/util/List;");
+                                body.addInstruction(i,new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE,register,1,entry));
+                                body.addInstruction(i+1,new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT,register));
+                                inserted++;
+                            }
+                            if(inserted!=1)throw new IllegalStateException("Keyboard color groups changed");
+                            return new com.android.tools.smali.dexlib2.immutable.ImmutableMethod(method.getDefiningClass(),
+                                method.getName(),method.getParameters(),method.getReturnType(),method.getAccessFlags(),
+                                method.getAnnotations(),method.getHiddenApiRestrictions(),body);
+                        }
+                        boolean previewOpen = method.getDefiningClass().equals("Lmiuiime/he1;")
+                            && method.getName().equals("P") && method.getParameterTypes().equals(List.of("Landroid/app/Activity;"));
+                        boolean previewLayer = method.getDefiningClass().equals("Lmiuiime/mb;") && method.getName().equals("k");
+                        if (previewOpen || previewLayer) {
                             var body = new com.android.tools.smali.dexlib2.builder.MutableMethodImplementation(rewritten.getImplementation());
                             var entry = new com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference(
-                                "Lmiuiime/BuwinGlassEntry;", "attach", Collections.singletonList("Landroid/app/Dialog;"), "V");
+                                "Lmiuiime/BuwinGlassEntry;", previewOpen ? "openPreview" : "previewBackdrop",
+                                List.of(previewOpen ? "Landroid/app/Activity;" : "Ljava/lang/Object;"), "V");
+                            int register = body.getRegisterCount() - 1;
+                            if (previewOpen) {
+                                body.addInstruction(0, new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc(
+                                    Opcode.INVOKE_STATIC_RANGE, register, 1, entry));
+                            } else {
+                                for (Instruction instruction : body.getInstructions()) {
+                                    if (instruction.getOpcode() == Opcode.CHECK_CAST
+                                        && ((ReferenceInstruction) instruction).getReference().toString().equals("Lmiuiime/rt0;")) {
+                                        register = ((OneRegisterInstruction) instruction).getRegisterA();
+                                        break;
+                                    }
+                                }
+                                for (int i = body.getInstructions().size() - 1; i >= 0; i--) {
+                                    if (body.getInstructions().get(i).getOpcode() == Opcode.RETURN_OBJECT) {
+                                        body.addInstruction(i, new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc(
+                                            Opcode.INVOKE_STATIC_RANGE, register, 1, entry));
+                                    }
+                                }
+                            }
+                            return new com.android.tools.smali.dexlib2.immutable.ImmutableMethod(method.getDefiningClass(),
+                                method.getName(), method.getParameters(), method.getReturnType(), method.getAccessFlags(),
+                                method.getAnnotations(), method.getHiddenApiRestrictions(), body);
+                        }
+                        if (method.getDefiningClass().equals("Lmiuiime/hc0;") && method.getName().equals("e")) {
+                            var body = new com.android.tools.smali.dexlib2.builder.MutableMethodImplementation(rewritten.getImplementation());
+                            var entry = new com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference(
+                                "Lmiuiime/BuwinGlassEntry;", "appearance", List.of("Ljava/lang/Object;"), "V");
                             int inserted = 0;
                             for (int i = body.getInstructions().size() - 1; i >= 0; i--) {
                                 Instruction instruction = body.getInstructions().get(i);
                                 if (!(instruction instanceof ReferenceInstruction)
                                     || !(((ReferenceInstruction) instruction).getReference() instanceof MethodReference)) continue;
                                 MethodReference ref = (MethodReference) ((ReferenceInstruction) instruction).getReference();
-                                if (!ref.getName().equals("show") || !ref.getParameterTypes().isEmpty()) continue;
-                                int dialogRegister;
-                                if (instruction instanceof com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction)
-                                    dialogRegister = ((com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction) instruction).getRegisterC();
-                                else if (instruction instanceof com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction)
-                                    dialogRegister = ((com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction) instruction).getStartRegister();
-                                else throw new IllegalStateException("Unexpected embedded dialog show instruction");
-                                body.addInstruction(i + 1, new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc(
-                                    Opcode.INVOKE_STATIC_RANGE, dialogRegister, 1, entry));
+                                if (!ref.getDefiningClass().equals("Lmiuiime/nd0;") || !ref.getName().equals("k")
+                                    || ref.getParameterTypes().size() != 6) continue;
+                                if (!(instruction instanceof com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction))
+                                    throw new IllegalStateException("Unexpected embedded appearance toggle instruction");
+                                int start = ((com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction) instruction).getStartRegister();
+                                body.addInstruction(i, new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc(
+                                    Opcode.INVOKE_STATIC_RANGE, start + 4, 1, entry));
                                 inserted++;
                             }
-                            if (inserted != 1) throw new IllegalStateException("Embedded settings dialog changed");
+                            if (inserted != 1) throw new IllegalStateException("Embedded appearance card changed");
+                            return new com.android.tools.smali.dexlib2.immutable.ImmutableMethod(method.getDefiningClass(),
+                                method.getName(), method.getParameters(), method.getReturnType(), method.getAccessFlags(),
+                                method.getAnnotations(), method.getHiddenApiRestrictions(), body);
+                        }
+                        if (method.getDefiningClass().equals("Lmiuiime/ff1;") && method.getName().equals("a")
+                            && method.getParameterTypes().size() == 6) {
+                            var body = new com.android.tools.smali.dexlib2.builder.MutableMethodImplementation(rewritten.getImplementation());
+                            var entry = new com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference(
+                                "Lmiuiime/BuwinGlassEntry;", "bindMaterial", List.of("Landroid/view/View;"), "V");
+                            int inserted = 0;
+                            for (int i = body.getInstructions().size() - 1; i >= 0; i--) {
+                                Instruction instruction = body.getInstructions().get(i);
+                                if (!(instruction instanceof ReferenceInstruction)
+                                    || !(((ReferenceInstruction) instruction).getReference() instanceof MethodReference)) continue;
+                                MethodReference ref = (MethodReference) ((ReferenceInstruction) instruction).getReference();
+                                if (!ref.getName().equals("setBackground")
+                                    || !ref.getParameterTypes().equals(List.of("Landroid/graphics/drawable/Drawable;"))) continue;
+                                int register;
+                                if (instruction instanceof com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction)
+                                    register = ((com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction) instruction).getRegisterC();
+                                else if (instruction instanceof com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction)
+                                    register = ((com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction) instruction).getStartRegister();
+                                else throw new IllegalStateException("Unexpected WeType background instruction");
+                                body.addInstruction(i + 1, new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc(
+                                    Opcode.INVOKE_STATIC_RANGE, register, 1, entry));
+                                inserted++;
+                            }
+                            if (inserted != 1) throw new IllegalStateException("WeType background carrier changed");
                             return new com.android.tools.smali.dexlib2.immutable.ImmutableMethod(method.getDefiningClass(),
                                 method.getName(), method.getParameters(), method.getReturnType(), method.getAccessFlags(),
                                 method.getAnnotations(), method.getHiddenApiRestrictions(), body);
@@ -594,18 +640,21 @@ public final class VietTypePatches {
             + "invoke-direct {v0}, Lcom/facebook/hermes/reactexecutor/a;-><init>()V\nreturn-object v0");
         String base = "Lcom/tencent/mm/ui/f;";
         String chat = host + "aichat/activity/AiChatActivity;";
-        for (String activity : Arrays.asList(chat, host + "ui/HldWebViewUI;", host + "ui/feedback/HldFeedbackUI;"))
+        for (String activity : Arrays.asList(chat, host + "ui/HldWebViewUI;", host + "ui/feedback/HldFeedbackUI;",
+                host + "ui/HldDoublePinSettingActivity;", host + "ui/HldWubiSettingActivity;", host + "ui/HldWubiSolutionSettingActivity;"))
             closeActivity(ctx,activity,base);
         closeActivity(ctx,"Lcom/tencent/upgrade/ui/UpgradeActiveActivity;","Landroid/app/Activity;");
         for (String lifecycle : Arrays.asList("onResume","onPause","onDestroy"))
             insert(method(ctx,chat,lifecycle),0,"invoke-super/range {p0 .. p0}, " + base + "->" + lifecycle + "()V\nreturn-void");
 
-        for (String setting : Arrays.asList("X1","f2","o2","p2","k2","l2","S1","r1"))
+        for (String setting : Arrays.asList("X1","f2","o2","p2","k2","l2","S1","r1","Y"))
             insert(method(ctx,host + "utils/a3;",setting),0,"const/4 v0, 0x0\nreturn v0");
         insert(method(ctx,host + "utils/r2;","A"),0,"const/4 v0, 0x0\nreturn v0");
         insert(method(ctx,host + "model/h1;","OnCloudCorrectResult",
             "Lcom/tencent/wxhld/info/CloudTextCorrectCandidate;"),0,"return-void");
         insert(method(ctx,host + "utils/a3;","K","Z"),0,"const/16 v0, 0x64\nreturn v0");
+        insert(method(ctx,host + "utils/a3;","F2","I"),0,
+            "const/4 v0, 0x2\nif-eq p1, v0, :buwin_check_manage\nconst/4 v0, 0x1\nreturn v0\n:buwin_check_manage\nconst/16 v0, 0x40\nif-eq p1, v0, :buwin_disable_kb\nconst/4 v0, 0x1\nreturn v0\n:buwin_disable_kb\nconst/4 v0, 0x0\nreturn v0");
         MutableMethod keyboardSwitch = method(ctx,host + "model/n0;","a3","I","Landroid/os/Bundle;",
             "Z","Z",host + "model/v0;");
         insert(keyboardSwitch,0,"move/from16 v0, p1\nif-ltz v0, :buwin_keep_layout\nconst/16 v1, 0x8\n"
@@ -743,12 +792,10 @@ public final class VietTypePatches {
                 insert(method(ctx, SERVICE, "onStartInput", "Landroid/view/inputmethod/EditorInfo;", "Z"), 0,
                     "invoke-static/range {p0 .. p1}, " + EXT + "->start(Landroid/inputmethodservice/InputMethodService;Landroid/view/inputmethod/EditorInfo;)V");
                 insert(method(ctx, SERVICE, "onFinishInput"), 0, "invoke-static {}, " + EXT + "->stop()V");
-                insert(method(ctx, SERVICE, "onWindowHidden"), 0,
-                    "invoke-static {}, Lvn/honor/viettype/KeyboardGlass;->clear()V");
-                MutableMethod floatingGlass = method(ctx, "Lcom/tencent/wetype/plugin/hld/float/j;", "<init>", "Landroid/view/View;", "I", "I");
-                for (int i = floatingGlass.getImplementation().getInstructions().size() - 1; i >= 0; i--)
-                    if (floatingGlass.getImplementation().getInstructions().get(i).getOpcode() == Opcode.RETURN_VOID)
-                        insert(floatingGlass, i, "invoke-static/range {p0 .. p0}, Lvn/honor/viettype/KeyboardGlass;->wrapFloating(Landroid/widget/PopupWindow;)V");
+                gate(method(ctx,
+                    "Lcom/tencent/wetype/plugin/hld/reactnative/module/CallNativeMethodWithoutCallback;",
+                    "navigateScene", "Landroid/app/Activity;", "Lcom/facebook/react/bridge/ReadableMap;"),
+                    "invoke-static/range {p1 .. p2}, Lvn/honor/viettype/GlassSettingsEntry;->open(Landroid/app/Activity;Ljava/lang/Object;)Z");
                 MutableMethod show = method(ctx, SERVICE, "onStartInputView", "Landroid/view/inputmethod/EditorInfo;", "Z");
                 for (int i = show.getImplementation().getInstructions().size() - 1; i >= 0; i--) {
                     if (show.getImplementation().getInstructions().get(i).getOpcode() == Opcode.RETURN_VOID) {
@@ -784,7 +831,7 @@ public final class VietTypePatches {
                 // The host otherwise reuses app_bundles/buildin_<same host version>
                 // across updates. Give this bundle generation its own cache key.
                 insert(method(ctx, "Lcom/tencent/wetype/plugin/hld/reactnative/bundle/h;", "v"), 0,
-                    "const-string v0, \"buildin_buwin_3_3_0_027\"\nreturn-object v0");
+                    "const-string v0, \"buildin_buwin_3_3_0_028\"\nreturn-object v0");
 
                 insert(method(ctx, "Lcom/facebook/react/uimanager/k;", "setFlexDirection", "Ljava/lang/String;"), 0,
                     "invoke-static/range {p0 .. p1}, Lvn/honor/viettype/AdaptiveUi;->direction(Ljava/lang/Object;Ljava/lang/String;)V");

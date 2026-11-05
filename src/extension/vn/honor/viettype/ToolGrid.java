@@ -4,9 +4,10 @@ import android.view.*;import android.widget.*;import android.os.Build;import and
 public final class ToolGrid {
  static boolean aiTool(int id){
   switch(id){
-   case 16: case 512: case 1024: case 2048: case 131072: case 1048576: case 33554432: case 67108864:
-   case 2131297385: case 2131297399: case 2131297403: case 2131297405: case 2131297407: case 2131297408:
-   case 2131297409: case 2131297410: case 2131297422:
+   case 16: case 512: case 1024: case 2048: case 131072: case 1048576: case 33554432: case 67108864: case 536870912:
+   case 2131297385: case 2131297386: case 2131297388: case 2131297392: case 2131297394:
+   case 2131297399: case 2131297403: case 2131297404: case 2131297405: case 2131297407:
+   case 2131297408: case 2131297409: case 2131297410: case 2131297422:
     return true;
    default: return false;
   }

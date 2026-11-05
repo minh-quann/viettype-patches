@@ -30,7 +30,8 @@ public final class StripFeatureDex {
     private static final String UPGRADE = "Lcom/tencent/upgrade/ui/UpgradeActiveActivity;";
     private static final Pattern DEX = Pattern.compile("classes(?:[0-9]+)?\\.dex");
     private static final Set<String> WEB_ACTIVITIES = Set.of(
-        CHAT, HOST + "ui/HldWebViewUI;", HOST + "ui/feedback/HldFeedbackUI;", UPGRADE);
+        CHAT, HOST + "ui/HldWebViewUI;", HOST + "ui/feedback/HldFeedbackUI;", UPGRADE,
+        HOST + "ui/HldDoublePinSettingActivity;", HOST + "ui/HldWubiSettingActivity;", HOST + "ui/HldWubiSolutionSettingActivity;");
     private static final Set<String> CUT_AT_RETURN = Set.of(
         HOST + "aichat/b;->i", HOST + "keyboard/S35RequestAIKeyboard;->a2",
         HOST + "ai/f;->O", HOST + "ai/f;->P", HOST + "settings/b;->v",
@@ -38,7 +39,7 @@ public final class StripFeatureDex {
         HOST + "utils/a3;->X1", HOST + "utils/a3;->f2",
         HOST + "utils/a3;->o2", HOST + "utils/a3;->p2", HOST + "utils/a3;->k2",
         HOST + "utils/a3;->l2", HOST + "utils/a3;->S1", HOST + "utils/a3;->r1", HOST + "utils/r2;->A",
-        HOST + "model/h1;->OnCloudCorrectResult");
+        HOST + "model/h1;->OnCloudCorrectResult", HOST + "utils/a3;->Y");
     private static final Set<String> VOID_PRELOAD = Set.of(
         HOST + "aichat/a;->l", HOST + "aichat/a;->m", HOST + "aichat/a;->n",
         HOST + "aichat/a;->o", HOST + "aichat/b;->d", HOST + "keyboard/n;->M0");
@@ -178,7 +179,7 @@ public final class StripFeatureDex {
         var original = body.newLabelForIndex(1);
         body.addInstruction(0, new BuilderInstruction22x(Opcode.MOVE_FROM16, 0, firstParameter + parameterIndex));
         int index = 1;
-        for (int id : new int[] {152, 508, 511, 512}) {
+        for (int id : new int[] {152, 508, 511, 512, 0, 2, 3, 4, 5, 6, 7}) {
             body.addInstruction(index++, new BuilderInstruction21s(Opcode.CONST_16, 1, id));
             body.addInstruction(index++, new BuilderInstruction22t(Opcode.IF_EQ, 0, 1, blocked));
         }
@@ -193,7 +194,10 @@ public final class StripFeatureDex {
             || type.startsWith(HOST + "keyboard/selfdraw/HandWriteKeyboard")
             || type.startsWith(HOST + "keyboard/selfdraw/HandWriteFullScreenKeyboard")
             || type.startsWith(HOST + "keyboard/selfdraw/S27HandwriteT9Keyboard")
-            || type.startsWith(HOST + "keyboard/selfdraw/S28HandwriteT26Keyboard");
+            || type.startsWith(HOST + "keyboard/selfdraw/S28HandwriteT26Keyboard")
+            || type.startsWith(HOST + "ui/HldDoublePinSettingActivity")
+            || type.startsWith(HOST + "ui/HldWubiSettingActivity")
+            || type.startsWith(HOST + "ui/HldWubiSolutionSettingActivity");
     }
 
     private static boolean dedicatedKeyboard(String type) {

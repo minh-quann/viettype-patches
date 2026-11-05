@@ -440,7 +440,7 @@ public final class Vietnamese {
             nativeCandidateView = new WeakReference<>(cv);
         }
         loadDictionary(service.getApplicationContext());
-        return KeyboardGlass.wrap(original);
+        return original;
     }
 
     private static View findCandidateView(View view) {

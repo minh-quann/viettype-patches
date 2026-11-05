@@ -39,7 +39,7 @@ def read_strings(data):
         result.append(raw.decode('utf-16le' if utf16 else 'latin1', errors='surrogatepass'))
     return result
 
-def translate(data, mapping):
+def translate(data, mapping, extra_strings=()):
     functions, count, overflow_count, size, small, large, start = layout(data)
     strings = read_strings(data)
     storage = bytearray(data[start:start + size])
@@ -73,13 +73,27 @@ def translate(data, mapping):
         if offset >= 1 << 23: raise ValueError('String storage overflow')
         put(entries, i * 4, 1 | (offset << 1) | (length << 24))
         changed[i] = translated
-    if not changed: return data, 0
+    for label in extra_strings:
+        raw = label.encode('utf-16le')
+        if len(storage) & 1: storage.append(0)
+        if len(storage) >= 1 << 23 or len(raw) // 2 >= 255:
+            raise ValueError('Appended string exceeds the small string table')
+        entries.extend(struct.pack('<I', 1 | (len(storage) << 1) | ((len(raw) // 2) << 24)))
+        storage.extend(raw)
+    if not changed and not extra_strings: return data, 0
     end = align(start + size)
-    front = bytearray(data[:small]) + entries + overflow + storage
+    kinds_end = 128 + functions * 16 + u32(data, 44) * 4
+    front = bytearray(data[:kinds_end])
+    if extra_strings:
+        front.extend(struct.pack('<I', len(extra_strings)))
+    front.extend(data[kinds_end:small] + entries + overflow + storage)
     front.extend(b'\0' * (align(len(front)) - len(front)))
     delta = len(front) - end
     result = front + data[end:]
     put(result, 32, len(result))
+    if extra_strings:
+        put(result, 44, u32(data, 44) + 1)
+        put(result, 52, count + len(extra_strings))
     put(result, 56, len(overflow) // 8)
     put(result, 60, len(storage))
     debug = u32(data, 96)
@@ -105,6 +119,7 @@ def translate(data, mapping):
     decoded = read_strings(result)
     for i, source in enumerate(strings):
         if decoded[i] != changed.get(i, source): raise AssertionError('String ID changed')
+    if decoded[count:] != list(extra_strings): raise AssertionError('Appended string IDs changed')
     return bytes(result), len(changed)
 
 if __name__ == '__main__':
