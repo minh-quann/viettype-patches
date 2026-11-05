@@ -862,7 +862,7 @@ public final class VietTypePatches {
                 insert(method(ctx, popupData, "g"), 0,
                     "invoke-virtual/range {p0 .. p0}, " + popupData + "->d()I\nmove-result v0\n"
                     + "invoke-static {v0}, Lvn/honor/viettype/PopupSkin;->clearAllIcon(I)Z\nmove-result v0\n"
-                    + "if-eqz v0, :buwin_popup_text\nconst-string v0, \"\"\nreturn-object v0\n:buwin_popup_text\nnop");
+                    + "if-eqz v0, :buwin_popup_text\nconst-string v0, \"Xóa tất cả\"\nreturn-object v0\n:buwin_popup_text\nnop");
                 insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/floatview/o;","getItemWidth"),0,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/PopupSkin;->actionWidth(Ljava/lang/Object;)I\nmove-result v0\nif-lez v0, :buwin_original_item_width\nreturn v0\n:buwin_original_item_width\nnop");
                 MutableMethod recordClipboard=method(ctx,"Lcom/tencent/wetype/plugin/hld/dao/b;","b","Lcom/tencent/wetype/plugin/hld/clipboard/b0;");
                 insert(recordClipboard,0,"invoke-static/range {p1 .. p1}, Lvn/honor/viettype/ClipboardHistory;->recorded(Ljava/lang/Object;)V");

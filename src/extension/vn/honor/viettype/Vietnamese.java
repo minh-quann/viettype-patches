@@ -351,16 +351,26 @@ public final class Vietnamese {
         InputConnection ic = connection();
         if (ic == null) return;
         verify(ic);
-        if (raw.length() > 0) {
+        if (rendered.length() > 0) {
             String previous = rendered;
-            raw.setLength(raw.length() - 1);
-            rendered = Telex.render(raw.toString());
+            // Delete the last rendered character directly instead of stripping tones/accents
+            int lastCharLen = Character.charCount(Character.codePointBefore(rendered, rendered.length()));
+            rendered = rendered.substring(0, rendered.length() - lastCharLen);
+            raw.setLength(0);
+            raw.append(rendered);
             ic.beginBatchEdit();
             try {
                 if (!writeWord(ic, previous)) { clear(); return; }
-                if (raw.length() == 0 && !committedWord) ic.finishComposingText();
+                if (rendered.length() == 0) {
+                    if (!committedWord) ic.finishComposingText();
+                    clear();
+                }
             } finally { ic.endBatchEdit(); }
             if (expected >= 0) expected += rendered.length() - previous.length();
+        } else if (raw.length() > 0) {
+            clear();
+            deleteKey(ic);
+            expected = -1;
         } else {
             CharSequence selected = ic.getSelectedText(0);
             if (selected != null && selected.length() > 0) ic.commitText("", 1);
@@ -369,7 +379,7 @@ public final class Vietnamese {
                 CharSequence before = ic.getTextBeforeCursor(suffix.length(), 0);
                 if (suffix.contentEquals(before == null ? "" : before)
                         && ic.deleteSurroundingTextInCodePoints(1, 0)) {
-                    raw.append(spacedRaw);
+                    raw.append(spacedWord);
                     rendered = spacedWord;
                     committedWord = true;
                     if (expected >= 0) expected--;
