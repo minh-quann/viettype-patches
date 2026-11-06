@@ -52,6 +52,14 @@ public final class BuwinGlassEntry {
             java.util.ArrayList<Object> colors=new java.util.ArrayList<Object>(original);
             Constructor<?> group=Class.forName("miuiime.ce1",false,BuwinGlassEntry.class.getClassLoader())
                 .getConstructor(String.class,String.class,int.class,java.util.Set.class,int.class);
+            colors.add(group.newInstance("key_bg_light","Màu phím · Sáng",0xffffffff,
+                new java.util.LinkedHashSet<String>(java.util.Arrays.asList(
+                    "ime_skin_key_white_color","ime_skin_color_btn_white_bg","ime_key_white_color","ime_color_btn_white_bg","ime_skin_color_12"
+                )),48));
+            colors.add(group.newInstance("key_bg_dark","Màu phím · Tối",0xff333333,
+                new java.util.LinkedHashSet<String>(java.util.Arrays.asList(
+                    "ime_skin_dark_key_white_color","ime_skin_dark_color_btn_white_bg","ime_skin_dark_color_12","ime_key_grey_color","ime_color_btn_grey_bg"
+                )),48));
             colors.add(group.newInstance("function_light","Màu phím chức năng · Sáng",0xffb7bcc4,
                 new java.util.LinkedHashSet<String>(java.util.Arrays.asList("ime_skin_key_grey_color","ime_skin_color_btn_grey_bg","ime_skin_color_13")),48));
             colors.add(group.newInstance("function_dark","Màu phím chức năng · Tối",0xff414141,
@@ -62,6 +70,66 @@ public final class BuwinGlassEntry {
                 new java.util.LinkedHashSet<String>(java.util.Arrays.asList("ime_skin_dark_key_text_color","ime_skin_dark_key_white_text_color","ime_skin_dark_key_grey_text_color","ime_skin_dark_color_btn_white_text")),48));
             return colors;
         }catch(ReflectiveOperationException e){throw new IllegalStateException("Cannot extend keyboard colors",e);}
+    }
+
+    private static String sCurrentTitle;
+    private static int sCurrentColor;
+    private static Object sCurrentCallback;
+    private static Object sCurrentComposer;
+
+    /** Captures current color item metadata at the start of nd0.d composable. */
+    public static void prepareColorItem(String title, String summary, int currentColor, Object onColorChange, Object composer) {
+        sCurrentTitle = title;
+        sCurrentColor = currentColor;
+        sCurrentCallback = onColorChange;
+        sCurrentComposer = composer;
+    }
+
+    /** Wraps the preview circle's modifier with a click listener opening the circular color wheel. */
+    public static Object wrapColorModifier(Object modifier) {
+        try {
+            final String title = sCurrentTitle;
+            final int currentColor = sCurrentColor;
+            final Object callback = sCurrentCallback;
+            final Object composer = sCurrentComposer;
+            if (composer == null || callback == null) return modifier;
+
+            ClassLoader cl = BuwinGlassEntry.class.getClassLoader();
+            Object contextKey = Class.forName("miuiime.l3", false, cl).getField("b").get(null);
+            Class<?> composerClass = composer.getClass();
+            Context context = (Context) composerClass
+                .getMethod("j", Class.forName("miuiime.or0", false, cl))
+                .invoke(composer, contextKey);
+            final Activity activity = activity(context);
+            if (activity == null) return modifier;
+
+            Class<?> nwClass = Class.forName("miuiime.nw", false, cl);
+            Class<?> ue0Class = Class.forName("miuiime.ue0", false, cl);
+            Class<?> he1Class = Class.forName("miuiime.he1", false, cl);
+            final Method changeMethod = callback.getClass().getMethod("k", Object.class);
+
+            Object onClick = Proxy.newProxyInstance(nwClass.getClassLoader(), new Class<?>[]{nwClass}, (proxy, method, args) -> {
+                if ("a".equals(method.getName())) {
+                    activity.runOnUiThread(() -> {
+                        ColorWheelDialog.show(activity, title, currentColor, newColor -> {
+                            try {
+                                changeMethod.invoke(callback, Integer.valueOf(newColor));
+                            } catch (Exception e) {
+                                android.util.Log.e("BuwinColorPicker", "Failed to update selected color", e);
+                            }
+                        });
+                    });
+                    return Class.forName("miuiime.cc1", false, cl).getField("a").get(null);
+                }
+                return null;
+            });
+
+            Method kMethod = he1Class.getMethod("k", ue0Class, nwClass);
+            return kMethod.invoke(null, modifier, onClick);
+        } catch (Throwable t) {
+            android.util.Log.w("BuwinColorPicker", "Failed to wrap color modifier", t);
+            return modifier;
+        }
     }
 
     public static void openPreview(Activity activity) {

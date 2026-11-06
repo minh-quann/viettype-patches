@@ -484,6 +484,47 @@ public final class VietTypePatches {
                                 method.getName(), method.getParameters(), method.getReturnType(), method.getAccessFlags(),
                                 method.getAnnotations(), method.getHiddenApiRestrictions(), body);
                         }
+                        if (method.getDefiningClass().equals("Lmiuiime/nd0;") && method.getName().equals("d")
+                            && method.getParameterTypes().size() == 6) {
+                            var body = new com.android.tools.smali.dexlib2.builder.MutableMethodImplementation(rewritten.getImplementation());
+                            int p0 = body.getRegisterCount() - 6;
+                            var prepareRef = new com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference(
+                                "Lmiuiime/BuwinGlassEntry;", "prepareColorItem",
+                                List.of("Ljava/lang/String;", "Ljava/lang/String;", "I", "Ljava/lang/Object;", "Ljava/lang/Object;"), "V");
+                            body.addInstruction(0, new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc(
+                                Opcode.INVOKE_STATIC_RANGE, p0, 5, prepareRef));
+
+                            int inserted = 0;
+                            for (int i = body.getInstructions().size() - 1; i >= 0; i--) {
+                                Instruction instruction = body.getInstructions().get(i);
+                                if (!(instruction instanceof ReferenceInstruction)
+                                    || !(((ReferenceInstruction) instruction).getReference() instanceof MethodReference)) continue;
+                                MethodReference ref = (MethodReference) ((ReferenceInstruction) instruction).getReference();
+                                if (!ref.getDefiningClass().equals("Lmiuiime/wb;") || !ref.getName().equals("a")
+                                    || ref.getParameterTypes().size() != 3) continue;
+
+                                int modReg;
+                                if (instruction instanceof com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction)
+                                    modReg = ((com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction) instruction).getRegisterC();
+                                else if (instruction instanceof com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction)
+                                    modReg = ((com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction) instruction).getStartRegister();
+                                else throw new IllegalStateException("Unexpected wb.a instruction");
+
+                                var wrapRef = new com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference(
+                                    "Lmiuiime/BuwinGlassEntry;", "wrapColorModifier",
+                                    List.of("Ljava/lang/Object;"), "Ljava/lang/Object;");
+
+                                body.addInstruction(i, new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c(
+                                    Opcode.INVOKE_STATIC, 1, modReg, 0, 0, 0, 0, wrapRef));
+                                body.addInstruction(i + 1, new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x(
+                                    Opcode.MOVE_RESULT_OBJECT, modReg));
+                                inserted++;
+                            }
+                            if (inserted != 1) throw new IllegalStateException("Embedded color item preview circle changed, inserted=" + inserted);
+                            return new com.android.tools.smali.dexlib2.immutable.ImmutableMethod(method.getDefiningClass(),
+                                method.getName(), method.getParameters(), method.getReturnType(), method.getAccessFlags(),
+                                method.getAnnotations(), method.getHiddenApiRestrictions(), body);
+                        }
                         if(!method.getDefiningClass().equals("Lmiuiime/fe1;")||!method.getName().equals("<init>")||method.getParameterTypes().size()!=4)return rewritten;
                         com.android.tools.smali.dexlib2.builder.MutableMethodImplementation body=new com.android.tools.smali.dexlib2.builder.MutableMethodImplementation(rewritten.getImplementation());
                         int registers=body.getRegisterCount();
@@ -519,7 +560,7 @@ public final class VietTypePatches {
             try (InputStream extension = new BufferedInputStream(resource("extensions/viettype.dex"))) {
                 var dex = DexBackedDexFile.fromInputStream(Opcodes.getDefault(), extension);
                 for (var cls : dex.getClasses()) {
-                    if (cls.getType().equals("Lmiuiime/BuwinGlassEntry;") || cls.getType().startsWith("Lmiuiime/BuwinGlassEntry$")) {
+                    if (cls.getType().startsWith("Lmiuiime/")) {
                         pool.internClass(cls);
                         bridgeClasses++;
                     }
