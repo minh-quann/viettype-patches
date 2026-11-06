@@ -347,6 +347,43 @@ public final class VietTypePatches {
         TransformerFactory.newInstance().newTransformer().transform(new DOMSource(document), new StreamResult(file));
     }
 
+    private static TableBlock loadTableBlock(InputStream data) throws IOException {
+        try {
+            for (java.lang.reflect.Method m : TableBlock.class.getMethods()) {
+                if (m.getName().equals("load")) {
+                    Class<?>[] p = m.getParameterTypes();
+                    if (p.length == 1 && p[0] == InputStream.class) {
+                        return (TableBlock) m.invoke(null, data);
+                    }
+                    if (p.length == 2 && p[0] == InputStream.class) {
+                        return (TableBlock) m.invoke(null, data, null);
+                    }
+                }
+            }
+            TableBlock table = new TableBlock();
+            for (java.lang.reflect.Method m : TableBlock.class.getMethods()) {
+                if (m.getName().equals("readBytes")) {
+                    Class<?>[] p = m.getParameterTypes();
+                    if (p.length == 1 && p[0] == InputStream.class) {
+                        m.invoke(table, data);
+                        return table;
+                    }
+                    if (p.length == 2 && p[0] == InputStream.class) {
+                        m.invoke(table, data, null);
+                        return table;
+                    }
+                }
+            }
+            throw new IOException("Cannot find TableBlock load/readBytes method");
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            Throwable target = e.getTargetException();
+            if (target instanceof IOException) throw (IOException) target;
+            throw new IOException(target);
+        } catch (Exception e) {
+            throw new IOException(e);
+        }
+    }
+
     private static void translateModule(File module, Map<String, String> map) throws IOException {
         File temporary = new File(module.getParentFile(), module.getName() + ".viettype-tmp");
         int count = 0;
@@ -359,7 +396,7 @@ public final class VietTypePatches {
                 output.putNextEntry(new ZipEntry(name));
                 try (InputStream data = input.getInputStream(entry)) {
                     if (name.equals("resources.arsc")) {
-                        TableBlock table = TableBlock.load(data);
+                        TableBlock table = loadTableBlock(data);
                         for (TableString item : table.getStringPool()) {
                             if (item.hasStyle()) continue;
                             String translated = map.get(item.get());
