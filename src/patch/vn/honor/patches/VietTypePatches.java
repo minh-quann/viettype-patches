@@ -233,6 +233,48 @@ public final class VietTypePatches {
         return count;
     }
 
+    private static final Set<String> UNWANTED_COMPONENTS = new HashSet<>(Arrays.asList(
+        // Background & battery draining services
+        "com.tencent.matrix.backtrace.WarmUpService",
+        "com.kwai.koom.javaoom.monitor.analysis.HeapAnalysisService",
+        "com.tencent.mm.sandbox.ExceptionMonitorMMService",
+        "com.tencent.wetype.plugin.hld.service.ActivationGuideForegroundService",
+        "com.tencent.wetype.plugin.hld.ui.filetransfer.FileTransferForegroundService",
+        // Tinker update services
+        "com.tencent.rfix.lib.engine.TinkerResultService",
+        "com.tencent.tinker.lib.service.TinkerPatchForeService",
+        "com.tencent.tinker.lib.service.TinkerPatchService",
+        "com.tencent.tinker.lib.service.TinkerPatchService$InnerService",
+        "com.tencent.tinker.lib.service.DefaultTinkerResultService",
+        "com.tencent.wetype.HldTinkerResultService",
+        // Push services & receivers
+        "com.xiaomi.push.service.receivers.PingReceiver",
+        "com.xiaomi.push.service.XMPushService",
+        "com.xiaomi.push.service.XMJobService",
+        "com.xiaomi.mipush.sdk.PushMessageHandler",
+        "com.xiaomi.mipush.sdk.MessageHandleService",
+        "com.tencent.wetype.push.mi.MiPushReceiver",
+        "com.tencent.wetype.push.huawei.HwMessageService",
+        "com.huawei.hms.support.api.push.PushMsgReceiver",
+        "com.huawei.hms.support.api.push.PushReceiver",
+        "com.huawei.hms.support.api.push.service.HmsMsgService",
+        "com.huawei.hms.support.api.push.PushProvider",
+        "com.huawei.hms.aaid.InitProvider",
+        "com.huawei.agconnect.core.provider.AGConnectInitializeProvider",
+        "com.huawei.agconnect.core.ServiceDiscovery",
+        "com.tencent.wetype.push.honor.HonorPushService",
+        "com.tencent.wetype.push.vivo.VivoPushMessageReceiver",
+        "com.vivo.push.sdk.service.CommandClientService",
+        "com.heytap.msp.push.service.CompatibleDataMessageCallbackService",
+        "com.heytap.msp.push.service.DataMessageCallbackService",
+        // Monitor & telemetry receivers & providers
+        "com.tencent.rmonitor.natmem.NatMemReceiver",
+        "com.tencent.mm.sandbox.ExceptionMonitorMMBroadcastReceiver",
+        "io.sentry.android.core.SentryInitProvider",
+        "io.sentry.android.core.SentryPerformanceProvider",
+        "com.tencent.rmonitor.launch.AppLaunchMonitorInstaller"
+    ));
+
     private static void brandManifest(File file) throws Exception {
         Document document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file);
         for (String tag : Arrays.asList("application", "service", "activity")) {
@@ -250,6 +292,18 @@ public final class VietTypePatches {
                         node.removeChild(filters.item(j));
                     }
                     node.setAttribute("android:exported", "false");
+                }
+            }
+        }
+        for (String tag : Arrays.asList("service", "receiver", "provider")) {
+            NodeList nodes = document.getElementsByTagName(tag);
+            for (int i = nodes.getLength() - 1; i >= 0; i--) {
+                Element node = (Element) nodes.item(i);
+                String name = node.getAttribute("android:name");
+                if (name.endsWith("WxImeInterService")) {
+                    node.setAttribute("android:exported", "false");
+                } else if (UNWANTED_COMPONENTS.contains(name)) {
+                    node.getParentNode().removeChild(node);
                 }
             }
         }
@@ -735,6 +789,54 @@ public final class VietTypePatches {
         insert(method(ctx,host + "settings/b;","q","Ljava/lang/String;","Lrl/b$a;","Lbo/a;","Lbo/a;"),0,"return-void");
     }
 
+    private static void suppressMethod(BytecodePatchContext ctx, String type, String name, String code, String... parameters) {
+        try {
+            MutableClass cls = ctx.mutableClassDefBy(type);
+            if (cls == null) return;
+            for (MutableMethod m : cls.getMethods()) {
+                if (!m.getName().equals(name)) continue;
+                List<String> types = new ArrayList<>();
+                for (CharSequence p : m.getParameterTypes()) types.add(p.toString());
+                if (types.equals(Arrays.asList(parameters))) {
+                    if (m.getImplementation() != null) {
+                        insert(m, 0, code);
+                    }
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private static void suppressBackgroundTelemetryAndMonitors(BytecodePatchContext ctx) {
+        // Suppress Tencent Matrix profiler & BatteryCanary background tasks
+        suppressMethod(ctx, "Lcom/tencent/wetype/MatrixBoot;", "initMatrix", "return-void", "Landroid/app/Application;");
+
+        // Suppress WeType network telemetry and traffic monitor
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/report/k0;", "c", "return-void");
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/report/k0;", "a", "return-void");
+
+        // Suppress Tencent RMonitor & Bugly profilers
+        suppressMethod(ctx, "Lcom/tencent/rmonitor/launch/AppLaunchMonitorInstaller;", "onCreate", "const/4 v0, 0x1\nreturn v0");
+        suppressMethod(ctx, "Lcom/tencent/rmonitor/launch/AppLaunchMonitorInstaller;", "install", "return-void", "Landroid/content/Context;");
+        suppressMethod(ctx, "Lcom/tencent/rmonitor/natmem/NatMemReceiver;", "onReceive", "return-void", "Landroid/content/Context;", "Landroid/content/Intent;");
+        suppressMethod(ctx, "Lcom/tencent/rmonitor/RMonitorProxy;", "startMonitors", "return-void", "Ljava/util/List;");
+        suppressMethod(ctx, "Lcom/tencent/rmonitor/RMonitorProxy;", "isInitOk", "const/4 v0, 0x0\nreturn v0");
+        suppressMethod(ctx, "Lcom/tencent/bugly/battery/BatteryMetricMonitor;", "start", "return-void");
+        suppressMethod(ctx, "Lcom/tencent/bugly/traffic/TrafficMonitor;", "start", "return-void");
+        suppressMethod(ctx, "Lcom/tencent/bugly/traffic/TrafficMonitor;", "saveAndReportTrafficInfo", "return-void", "Z");
+
+        // Suppress push alarms and receivers
+        suppressMethod(ctx, "Lcom/xiaomi/push/service/receivers/PingReceiver;", "onReceive", "return-void", "Landroid/content/Context;", "Landroid/content/Intent;");
+        suppressMethod(ctx, "Lcom/tencent/wetype/push/mi/MiPushReceiver;", "onReceivePassThroughMessage", "return-void", "Landroid/content/Context;", "Lcom/xiaomi/mipush/sdk/MiPushMessage;");
+        suppressMethod(ctx, "Lcom/tencent/wetype/push/mi/MiPushReceiver;", "onNotificationMessageArrived", "return-void", "Landroid/content/Context;", "Lcom/xiaomi/mipush/sdk/MiPushMessage;");
+        suppressMethod(ctx, "Lcom/huawei/hms/support/api/push/PushReceiver;", "onReceive", "return-void", "Landroid/content/Context;", "Landroid/content/Intent;");
+
+        // Ensure WxImeInterService immediately stops self instead of lingering in the background
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/WxImeInterService;", "onStartCommand",
+            "invoke-virtual {p0}, Landroid/app/Service;->stopSelf()V\nconst/4 v0, 0x2\nreturn v0",
+            "Landroid/content/Intent;", "I", "I");
+    }
+
     public static final ResourcePatch compactKeyboard = PatchKt.resourcePatch(
         "Thu gọn dữ liệu bàn phím", "Bỏ model viết tay, từ điển tiếng Trung và tài nguyên không dùng.", true, b -> {
             b.compatibleWith(target());
@@ -752,6 +854,7 @@ public final class VietTypePatches {
             b.extendWith(() -> resource("extensions/viettype.dex"));
             b.execute(ctx -> {
                 removeAiAndWebView(ctx);
+                suppressBackgroundTelemetryAndMonitors(ctx);
                 String keyListener = "Lcom/tencent/wetype/plugin/hld/key/d;";
                 String candidate = "Lcom/tencent/wetype/plugin/hld/candidate/ImeCandidateView;";
 
