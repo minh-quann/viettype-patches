@@ -30,7 +30,15 @@ public final class ToolGrid {
    java.util.List<?> saved=(java.util.List<?>)ClipboardExtras.call(config,"getToolsList");
    java.util.List<Object> tools=new java.util.ArrayList<>(saved);
    removeAiTools(tools);
-   if(tools.size()==saved.size())return config;
+   boolean hasVoice=false;
+   for(Object t:tools){
+    try{
+     int id=(t instanceof Number)?((Number)t).intValue():((Number)ClipboardExtras.call(t,"c")).intValue();
+     if(id==4){hasVoice=true;break;}
+    }catch(Exception ignored){}
+   }
+   if(!hasVoice){tools.add(0,Integer.valueOf(4));}
+   if(tools.size()==saved.size()&&hasVoice)return config;
    Object builder=ClipboardExtras.call(config,"toBuilder");
    ClipboardExtras.call(builder,"clearTools");
    ClipboardExtras.call(builder,"addAllTools",new Class<?>[]{Iterable.class},tools);

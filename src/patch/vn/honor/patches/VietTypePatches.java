@@ -273,7 +273,8 @@ public final class VietTypePatches {
         "io.sentry.android.core.SentryInitProvider",
         "io.sentry.android.core.SentryPerformanceProvider",
         "com.tencent.rmonitor.launch.AppLaunchMonitorInstaller",
-        "com.tencent.upgrade.download.UpdateFileProvider"
+        "com.tencent.upgrade.download.UpdateFileProvider",
+        "com.tencent.wetype.plugin.hld.reactnative.activity.FeedbackChatActivity"
     ));
 
     private static void brandManifest(File file) throws Exception {
@@ -319,6 +320,12 @@ public final class VietTypePatches {
         clipboardActivity.setAttribute("android:exported", "false");
         clipboardActivity.setAttribute("android:label", "Ảnh chụp trong bảng tạm");
         document.getElementsByTagName("application").item(0).appendChild(clipboardActivity);
+        Element voiceActivity = document.createElement("activity");
+        voiceActivity.setAttribute("android:name", "vn.honor.viettype.VoicePermissionActivity");
+        voiceActivity.setAttribute("android:exported", "false");
+        voiceActivity.setAttribute("android:theme", "@android:style/Theme.Translucent.NoTitleBar");
+        voiceActivity.setAttribute("android:label", "Quyền ghi âm giọng nói");
+        document.getElementsByTagName("application").item(0).appendChild(voiceActivity);
         Element nativeSettings=document.createElement("activity");
         nativeSettings.setAttribute("android:name","vn.honor.viettype.NativeSettingsActivity");
         nativeSettings.setAttribute("android:exported","false");
@@ -781,11 +788,26 @@ public final class VietTypePatches {
             + "invoke-direct {v0}, Lcom/facebook/hermes/reactexecutor/a;-><init>()V\nreturn-object v0");
         String base = "Lcom/tencent/mm/ui/f;";
         String chat = host + "aichat/activity/AiChatActivity;";
-        for (String activity : Arrays.asList(chat, host + "ui/HldWebViewUI;", host + "ui/feedback/HldFeedbackUI;"))
+        for (String activity : Arrays.asList(chat, host + "ui/HldWebViewUI;", host + "ui/HldPrivacyInfoUI;",
+            host + "ui/feedback/HldFeedbackUI;", host + "ui/feedback/HldFeedbackScaleImageUI;"))
             closeActivity(ctx,activity,base);
         closeActivity(ctx,"Lcom/tencent/upgrade/ui/UpgradeActiveActivity;","Landroid/app/Activity;");
+        closeActivity(ctx,"Lcom/tencent/upgrade/ui/UpgradeDialogActivity;","Landroid/app/Activity;");
         for (String lifecycle : Arrays.asList("onResume","onPause","onDestroy"))
             insert(method(ctx,chat,lifecycle),0,"invoke-super/range {p0 .. p0}, " + base + "->" + lifecycle + "()V\nreturn-void");
+
+        // Suppress AI chat & assistant feature flags
+        for (String aiBool : Arrays.asList("q", "u", "v", "w", "x")) {
+            suppressMethod(ctx, host + "ai/f;", aiBool, "const/4 v0, 0x0\nreturn v0");
+        }
+
+        // Suppress Chinese cloud predictive input (open_cloud_input)
+        suppressMethod(ctx, host + "feature/a;", "L1", "const/4 v0, 0x0\nreturn v0");
+
+        // Suppress update checks & Shiply update manager
+        suppressMethod(ctx, host + "upgrade/shiply/n;", "q", "return-void", "Z", host + "upgrade/shiply/n$a;");
+        suppressMethod(ctx, host + "upgrade/shiply/n;", "N", "return-void", "Landroid/content/Context;");
+        suppressMethod(ctx, host + "upgrade/shiply/n;", "O", "return-void", "Landroid/content/Context;");
 
         for (String setting : Arrays.asList("X1","f2","o2","p2","k2","l2","S1","r1","Y"))
             insert(method(ctx,host + "utils/a3;",setting),0,"const/4 v0, 0x0\nreturn v0");
@@ -864,6 +886,15 @@ public final class VietTypePatches {
         suppressMethod(ctx, "Lcom/tencent/rmonitor/natmem/NatMemReceiver;", "onReceive", "return-void", "Landroid/content/Context;", "Landroid/content/Intent;");
         suppressMethod(ctx, "Lcom/tencent/rmonitor/RMonitorProxy;", "startMonitors", "return-void", "Ljava/util/List;");
         suppressMethod(ctx, "Lcom/tencent/rmonitor/RMonitorProxy;", "isInitOk", "const/4 v0, 0x0\nreturn v0");
+        suppressMethod(ctx, "Lcom/tencent/rmonitor/RMonitor;", "startMonitors", "return-void", "Ljava/util/List;");
+        suppressMethod(ctx, "Lcom/tencent/rmonitor/RMonitor;", "startMonitors", "return-void", "[I");
+        suppressMethod(ctx, "Lcom/tencent/rmonitor/RMonitor;", "startMonitor", "return-void", "Ljava/lang/String;");
+        suppressMethod(ctx, "Lcom/tencent/rmonitor/RMonitor;", "isInitOk", "const/4 v0, 0x0\nreturn v0");
+        suppressMethod(ctx, "Lcom/tencent/rmonitor/sla/AttaReportImpl;", "report", "return-void", "Ljava/lang/String;", "Ljava/lang/String;");
+        suppressMethod(ctx, "Lcom/tencent/wetap/business/WetapBusinessApi;", "report_batch", "return-void", "[Ljava/lang/String;");
+        suppressMethod(ctx, "Lcom/tencent/wetap/business/WetapBusinessApi;", "report_instant", "return-void", "Ljava/lang/String;", "Ljava/lang/String;");
+        suppressMethod(ctx, "Lcom/tencent/wetap/business/WetapBusinessApi;", "report_single", "return-void", "Ljava/lang/String;", "Ljava/lang/String;");
+        suppressMethod(ctx, "Lcom/tencent/wetap/business/WetapBusinessApi;", "net_start_auto_report_cache", "return-void");
         suppressMethod(ctx, "Lcom/tencent/bugly/battery/BatteryMetricMonitor;", "start", "return-void");
         suppressMethod(ctx, "Lcom/tencent/bugly/traffic/TrafficMonitor;", "start", "return-void");
         suppressMethod(ctx, "Lcom/tencent/bugly/traffic/TrafficMonitor;", "saveAndReportTrafficInfo", "return-void", "Z");
@@ -1232,6 +1263,15 @@ public final class VietTypePatches {
                 // Every microphone entrance funnels through this host method.
                 gate(method(ctx, "Lcom/tencent/wetype/plugin/hld/voice/i;", "D2", "Landroid/content/Context;", "Lpm/hb;", "Z", "Z", "Lbo/l;"),
                     "invoke-static/range {p1 .. p1}, Lvn/honor/viettype/VietnameseVoice;->start(Landroid/content/Context;)Z");
+
+                // Route settings voice tool click directly to VietnameseVoice, bypassing Spelling Plus cloud prompt
+                MutableMethod settingsClick = method(ctx, "Lcom/tencent/wetype/plugin/hld/settings/b;", "b",
+                    "Landroid/content/Context;", "Landroid/view/View;", "I", "Lkotlin/jvm/functions/Function2;");
+                insert(settingsClick, 0, "sget v0, Lcom/tencent/wetype/plugin/hld/s;->s10_plus_voice_input:I\n"
+                    + "move/from16 v1, p3\n"
+                    + "if-ne v1, v0, :buwin_voice_input\ngoto :buwin_not_voice\n"
+                    + ":buwin_voice_input\ninvoke-static/range {p1 .. p1}, Lvn/honor/viettype/VietnameseVoice;->start(Landroid/content/Context;)Z\n"
+                    + "return-void\n:buwin_not_voice\nnop");
 
                 // Translator and React Native strings
                 insert(method(ctx, "Lcom/tencent/tinker/loader/app/TinkerApplication;", "attachBaseContext", "Landroid/content/Context;"), 0,
