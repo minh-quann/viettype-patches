@@ -3,7 +3,7 @@ import android.app.*;import android.content.*;import android.graphics.*;import a
 public final class ClipboardExtras {
  static Context app;static WeakReference<InputMethodService> service=new WeakReference<>(null);static WeakReference<Object> keyboard=new WeakReference<>(null);
  static final Map<String,Integer> ids=new HashMap<>();static final Map<TextView,String> fixedLabels=new WeakHashMap<>();static final int PIN_ID=0x7e071005;
- public static void init(Context c){app=c.getApplicationContext();if(app==null)app=c;ScreenshotStore.init(app);ScreenshotStore.kick();}
+ public static void init(Context c){app=c.getApplicationContext();if(app==null)app=c;ScreenshotStore.init(app);}
  public static void attach(InputMethodService s){service=new WeakReference<>(s);init(s);ClipboardHistory.attach(s);}
  static Object field(Object o,String n)throws Exception{Field f=o.getClass().getDeclaredField(n);f.setAccessible(true);return f.get(o);}
  static Object call(Object o,String n,Class<?>[] t,Object...a)throws Exception{Class<?> c=o.getClass();while(c!=null){try{Method m=c.getDeclaredMethod(n,t);m.setAccessible(true);return m.invoke(o,a);}catch(NoSuchMethodException e){c=c.getSuperclass();}}throw new NoSuchMethodException(n);}

@@ -162,6 +162,7 @@ public final class Vietnamese {
     public static void showInput() {
         InputMethodService service = current.get();
         if (service == null) return;
+        ScreenshotStore.startObserving();
         initClipboardSettings(service);
         try {
             ClassLoader loader = service.getClass().getClassLoader();
@@ -199,7 +200,7 @@ public final class Vietnamese {
         clear();
     }
 
-    public static void stop() { suggestionHandler.removeCallbacks(refreshAfterTyping); VietnameseVoice.cancel();SpaceCursor.cancel();
+    public static void stop() { suggestionHandler.removeCallbacks(refreshAfterTyping); VietnameseVoice.cancel();SpaceCursor.cancel();ScreenshotStore.stopObserving();
         finish();
         current.clear();
         closeNativeCandidates();previousWord="";
@@ -489,9 +490,12 @@ public final class Vietnamese {
         List<String> suggestions=suggestions();
         if(suggestions.isEmpty()){closeNativeCandidates();return;}
         final List<String> words=new ArrayList<>(suggestions.subList(0,Math.min(3,suggestions.size())));
-        final View view=cv;
-        if(cv==displayedView&&words.equals(displayedWords)){CandidateToolbar.show(cv);return;}
-        CandidateToolbar.transition(view,()->showNativeCandidates(view,words));
+        List<String> previous = cv == displayedView ? displayedWords : Collections.emptyList();
+        if (words.equals(previous)) { CandidateToolbar.show(cv); return; }
+        showNativeCandidates(cv, words);
+        if (cv == displayedView && words.equals(displayedWords)) {
+            CandidateToolbar.animateChanges(cv, previous, words);
+        }
     }
 
     // Match the longest available context before falling back to a shorter one.
@@ -589,6 +593,16 @@ public final class Vietnamese {
     }
 
     public static void dismissSuggestions(){finish();previousWord="";expected=-1;closeNativeCandidates();}
+
+    static void dismissClipboardSuggestion(View.OnClickListener candidate, View right) {
+        boolean wasClosing = closing;
+        closing = true;
+        try {
+            candidate.onClick(right);
+        } finally {
+            closing = wasClosing;
+        }
+    }
 
     public static boolean onCandidateClicked(Object candidateObj) {
         if (!active() || candidateObj == null) return false;

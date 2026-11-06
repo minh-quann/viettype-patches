@@ -78,10 +78,6 @@ public final class VietTypePatches {
                 ctx.delete(extra, null);
             } catch (Exception ignored) {}
         }
-        try {
-            ctx.delete("lib/arm64-v8a/libjsc.so", null);
-            ctx.delete("lib/arm64-v8a/libjscexecutor.so", null);
-        } catch (Exception ignored) {}
     }
 
     private static void patchNativeLibrariesFor16Kb(ResourcePatchContext ctx) {
@@ -624,6 +620,14 @@ public final class VietTypePatches {
 
     private static void removeAiAndWebView(BytecodePatchContext ctx) {
         String host = "Lcom/tencent/wetype/plugin/hld/";
+        MutableMethod webViewInit = method(ctx, "Lcom/tencent/wetype/HldApplicationLike;",
+            "initPieWebView", "Ljava/lang/String;");
+        insert(webViewInit, 0, "sget p0, Landroid/os/Build$VERSION;->SDK_INT:I\n"
+            + "const/16 p1, 0x1c\nif-lt p0, p1, :buwin_webview_disabled\n"
+            + "invoke-static {}, Landroid/webkit/WebView;->disableWebView()V\n"
+            + ":buwin_webview_disabled\nreturn-void");
+        insert(method(ctx, host + "keyboard/n;", "M0"), 0, "return-void");
+        insert(method(ctx, host + "aichat/b;", "d"), 0, "return-void");
         MutableMethod assetsProbe = method(ctx,host + "model/k1$k;","a");
         for (int i = assetsProbe.getImplementation().getInstructions().size()-1; i >= 0; i--) {
             Instruction instruction = assetsProbe.getImplementation().getInstructions().get(i);
@@ -690,9 +694,21 @@ public final class VietTypePatches {
         insert(method(ctx,host + "settings/b;","q","Ljava/lang/String;","Lrl/b$a;","Lbo/a;","Lbo/a;"),0,"return-void");
     }
 
+    private static final ResourcePatch compactKeyboard = PatchKt.resourcePatch(
+        "Thu gọn dữ liệu bàn phím", "Bỏ tài nguyên của các tính năng đã tắt trong bản Telex.", false, b -> {
+            b.dependsOn(vietnameseResources);
+            b.execute(ctx -> {
+                for (String path : ctx.listApkEntries("")) {
+                    if (CompactPayloads.remove(path) && !path.startsWith("res/")) ctx.delete(path, null);
+                }
+                return Unit.INSTANCE;
+            });
+            return Unit.INSTANCE;
+        });
+
     public static final BytecodePatch vietnameseInput = PatchKt.bytecodePatch(
         "Telex và gợi ý tiếng Việt", "Bộ gõ Telex, chuyển VI/EN và gợi ý từ tiếng Việt cục bộ; giữ giao diện kính lỏng.", true, b -> {
-            b.compatibleWith(target()); b.dependsOn(vietnameseResources);
+            b.compatibleWith(target()); b.dependsOn(compactKeyboard);
             b.extendWith(() -> resource("extensions/viettype.dex"));
             b.execute(ctx -> {
                 removeAiAndWebView(ctx);
@@ -773,6 +789,23 @@ public final class VietTypePatches {
                     "invoke-static/range {p1 .. p1}, " + EXT + "->onCandidateClicked(Ljava/lang/Object;)Z");
 
                 // Enable screenshot detection and clipboard image suggestions
+                MutableMethod clipboardCandidate = method(ctx, candidate, "L0", "I",
+                    "Lcom/tencent/wetype/plugin/hld/candidate/u0;", "Ljava/util/Map;");
+                int closeButton = -1;
+                for (int i = 0; i < clipboardCandidate.getImplementation().getInstructions().size(); i++) {
+                    Instruction instruction = clipboardCandidate.getImplementation().getInstructions().get(i);
+                    if (instruction instanceof ReferenceInstruction
+                            && ((ReferenceInstruction) instruction).getReference() instanceof MethodReference) {
+                        MethodReference reference = (MethodReference) ((ReferenceInstruction) instruction).getReference();
+                        if (reference.getDefiningClass().equals(candidate) && reference.getName().equals("getCloseCandidateIv")) {
+                            if (closeButton >= 0) throw new IllegalStateException("Ambiguous clipboard close button");
+                            closeButton = i;
+                        }
+                    }
+                }
+                if (closeButton < 0) throw new IllegalStateException("Missing clipboard close button");
+                insert(clipboardCandidate, closeButton, "invoke-static/range {p0 .. p0}, "
+                    + "Lvn/honor/viettype/CandidateToolbar;->bindClipboardDismiss(Landroid/view/View;)V");
                 MutableMethod r2G = method(ctx, "Lcom/tencent/wetype/plugin/hld/utils/r2;", "G");
                 insert(r2G, 0, "const/4 v0, 0x1\nreturn v0");
                 MutableMethod a3J1 = method(ctx, "Lcom/tencent/wetype/plugin/hld/utils/a3;", "J1");
@@ -791,6 +824,8 @@ public final class VietTypePatches {
                 insert(method(ctx, SERVICE, "onStartInput", "Landroid/view/inputmethod/EditorInfo;", "Z"), 0,
                     "invoke-static/range {p0 .. p1}, " + EXT + "->start(Landroid/inputmethodservice/InputMethodService;Landroid/view/inputmethod/EditorInfo;)V");
                 insert(method(ctx, SERVICE, "onFinishInput"), 0, "invoke-static {}, " + EXT + "->stop()V");
+                insert(method(ctx, SERVICE, "onFinishInputView", "Z"), 0, "invoke-static {}, " + EXT + "->stop()V");
+                insert(method(ctx, SERVICE, "onWindowHidden"), 0, "invoke-static {}, " + EXT + "->stop()V");
                 gate(method(ctx,
                     "Lcom/tencent/wetype/plugin/hld/reactnative/module/CallNativeMethodWithoutCallback;",
                     "navigateScene", "Landroid/app/Activity;", "Lcom/facebook/react/bridge/ReadableMap;"),
@@ -848,6 +883,21 @@ public final class VietTypePatches {
                     insert(size,0,"invoke-static {}, Lvn/honor/viettype/ClipboardPreview;->candidateSize()F\nmove-result v0\nreturn v0");
                 }
                 // Explicit pinning and screenshot controls in the native clipboard.
+                String clipboardKeyboard = "Lcom/tencent/wetype/plugin/hld/keyboard/S15CustomPhraseAndClipboardKeyboard;";
+                MutableMethod clipboardOpen = method(ctx, clipboardKeyboard, "g0", "Ltj/f;", "Landroid/os/Bundle;");
+                int initTab = -1;
+                for (int i = 0; i < clipboardOpen.getImplementation().getInstructions().size(); i++) {
+                    Instruction instruction = clipboardOpen.getImplementation().getInstructions().get(i);
+                    if (!(instruction instanceof ReferenceInstruction)) continue;
+                    if (((ReferenceInstruction) instruction).getReference().toString()
+                            .equals(clipboardKeyboard + "->V0(Landroid/os/Bundle;)V")) {
+                        if (initTab >= 0) throw new IllegalStateException("Ambiguous clipboard tab initialization");
+                        initTab = i;
+                    }
+                }
+                if (initTab < 0) throw new IllegalStateException("Missing clipboard tab initialization");
+                insert(clipboardOpen, initTab + 1, "invoke-static {p0, p2}, Lvn/honor/viettype/ClipboardPanel;"
+                    + "->selectRequestedClipboard(Ljava/lang/Object;Landroid/os/Bundle;)V");
                 MutableMethod clipboardToolbar = method(ctx, "Lcom/tencent/wetype/plugin/hld/keyboard/S15CustomPhraseAndClipboardKeyboard;", "b0");
                 for (int i=clipboardToolbar.getImplementation().getInstructions().size()-1;i>=0;i--)
                     if (clipboardToolbar.getImplementation().getInstructions().get(i).getOpcode()==Opcode.RETURN_VOID)
@@ -857,11 +907,37 @@ public final class VietTypePatches {
                 insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/candidate/f0;","s","I","Z","Lbo/l;"),0,"invoke-static/range {p1 .. p1}, Lvn/honor/viettype/NativeHints;->obsolete(I)Z\nmove-result v0\nif-eqz v0, :buwin_current_tip\nreturn-void\n:buwin_current_tip\nnop");
                 MutableMethod popupLayout=method(ctx,"Lcom/tencent/wetype/plugin/hld/floatview/o;","onLayout","Z","I","I","I","I");
                 for(int j=popupLayout.getImplementation().getInstructions().size()-1;j>=0;j--)if(popupLayout.getImplementation().getInstructions().get(j).getOpcode()==Opcode.RETURN_VOID)insert(popupLayout,j,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/PopupSkin;->fit(Ljava/lang/Object;)V");
+                String deletePopup = "Lcom/tencent/wetype/plugin/hld/floatview/a;";
+                String popupHolder = "Lcom/tencent/wetype/plugin/hld/floatview/b;";
+                String popupSkin = "Lvn/honor/viettype/PopupSkin;";
                 String popupData = "Lcom/tencent/wetype/plugin/hld/floatview/w;";
-                insert(method(ctx, popupData, "g"), 0,
-                    "invoke-virtual/range {p0 .. p0}, " + popupData + "->d()I\nmove-result v0\n"
-                    + "invoke-static {v0}, Lvn/honor/viettype/PopupSkin;->clearAllIcon(I)Z\nmove-result v0\n"
-                    + "if-eqz v0, :buwin_popup_text\nconst-string v0, \"Xóa tất cả\"\nreturn-object v0\n:buwin_popup_text\nnop");
+                insert(method(ctx, popupData, "<init>", "Ljava/lang/String;", "Ljava/lang/String;", "Z",
+                    "Ljava/lang/String;", "I", "Z", "Z", "Lbo/a;"), 0,
+                    "invoke-static {p5, p7}, " + popupSkin + "->showActionLabel(IZ)Z\nmove-result p7");
+                String manager = "Lcom/tencent/wetype/plugin/hld/floatview/q;";
+                String key = "Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/j;";
+                String keyboardView = "Lcom/tencent/wetype/plugin/hld/keyboard/selfdraw/n;";
+                insert(method(ctx, manager, "E", "Lcom/tencent/wetype/plugin/hld/floatview/q$a;",
+                    "Landroid/content/Context;", key, keyboardView, keyboardView, "Lbo/l;"), 0,
+                    "invoke-static/range {p3 .. p4}, " + popupSkin
+                    + "->captureDeleteAnchor(Ljava/lang/Object;Landroid/view/View;)V");
+                String hitCoordinate = popupSkin + "->deleteHitCoordinate(Landroid/view/View;FZ)F";
+                insert(method(ctx, "Lcom/tencent/wetype/plugin/hld/floatview/s;", "e", "F", "F", "Z", "F"), 0,
+                    "const/4 v0, 0x0\ninvoke-static {p0, p1, v0}, " + hitCoordinate + "\nmove-result p1\n"
+                    + "const/4 v0, 0x1\ninvoke-static {p0, p4, v0}, " + hitCoordinate + "\nmove-result p4");
+                MutableMethod bindDeletePopup = method(ctx, deletePopup, "T", "I", popupHolder,
+                    "Lcom/tencent/wetype/plugin/hld/floatview/w;");
+                MutableMethod selectDeletePopup = method(ctx, deletePopup, "V", popupHolder, "I", "Z");
+                String bindAction = "Lvn/honor/viettype/PopupSkin;->bindAction(Landroid/view/View;Ljava/lang/Object;)V";
+                for (MutableMethod update : Arrays.asList(bindDeletePopup, selectDeletePopup)) {
+                    String hook = update == bindDeletePopup
+                        ? "move-object/from16 v0, p0\nmove-object/from16 v1, p2\ninvoke-static {v0, v1}, "
+                        : "invoke-static {p0, p1}, ";
+                    for (int i = update.getImplementation().getInstructions().size() - 1; i >= 0; i--) {
+                        if (update.getImplementation().getInstructions().get(i).getOpcode() == Opcode.RETURN_VOID)
+                            insert(update, i, hook + bindAction);
+                    }
+                }
                 insert(method(ctx,"Lcom/tencent/wetype/plugin/hld/floatview/o;","getItemWidth"),0,"invoke-static/range {p0 .. p0}, Lvn/honor/viettype/PopupSkin;->actionWidth(Ljava/lang/Object;)I\nmove-result v0\nif-lez v0, :buwin_original_item_width\nreturn v0\n:buwin_original_item_width\nnop");
                 MutableMethod recordClipboard=method(ctx,"Lcom/tencent/wetype/plugin/hld/dao/b;","b","Lcom/tencent/wetype/plugin/hld/clipboard/b0;");
                 insert(recordClipboard,0,"invoke-static/range {p1 .. p1}, Lvn/honor/viettype/ClipboardHistory;->recorded(Ljava/lang/Object;)V");
