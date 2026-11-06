@@ -445,6 +445,7 @@ public final class Vietnamese {
     public static View wrap(InputMethodService service, View original) {
         if (original == null) return null;
         ScreenLockDismiss.register(service);
+        ScreenLockDismiss.observeInputView(service, original);
         AdaptiveUi.observe(original);
         GlassFooter.attach(service,original);
         current = new WeakReference<>(service);
