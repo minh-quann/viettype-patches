@@ -30,6 +30,9 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import org.w3c.dom.*;
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 
 public final class VietTypePatches {
@@ -78,6 +81,43 @@ public final class VietTypePatches {
                 ctx.delete(extra, null);
             } catch (Exception ignored) {}
         }
+    }
+
+    private static void stripUnusedAssetsAndModels(ResourcePatchContext ctx) {
+        try {
+            // Strip Chinese dictionary/model entries from index.json
+            for (String configPath : Arrays.asList("assets/config/beta/index.json", "assets/config/dev/index.json")) {
+                try {
+                    File indexFile = ctx.get(configPath, true);
+                    if (indexFile.isFile()) {
+                        String json = new String(java.nio.file.Files.readAllBytes(indexFile.toPath()), StandardCharsets.UTF_8);
+                        JsonArray arr = JsonParser.parseString(json).getAsJsonArray();
+                        JsonArray filtered = new JsonArray();
+                        String parent = configPath.substring(0, configPath.lastIndexOf('/') + 1);
+                        for (JsonElement el : arr) {
+                            if (el.isJsonObject()) {
+                                JsonElement nameEl = el.getAsJsonObject().get("name");
+                                if (nameEl != null) {
+                                    String fileName = parent + nameEl.getAsString();
+                                    if (!CompactPayloads.remove(fileName)) {
+                                        filtered.add(el);
+                                    }
+                                }
+                            }
+                        }
+                        java.nio.file.Files.write(indexFile.toPath(), new Gson().toJson(filtered).getBytes(StandardCharsets.UTF_8));
+                    }
+                } catch (Throwable ignored) {}
+            }
+            // Strip handwriting models, Chinese dictionaries, and unused assets
+            for (String path : ctx.listApkEntries("")) {
+                if (CompactPayloads.remove(path) && !path.startsWith("res/")) {
+                    try {
+                        ctx.delete(path, null);
+                    } catch (Throwable ignored) {}
+                }
+            }
+        } catch (Throwable ignored) {}
     }
 
     private static void patchNativeLibrariesFor16Kb(ResourcePatchContext ctx) {
@@ -144,6 +184,7 @@ public final class VietTypePatches {
                     translateJsonFiles(keyboards, map);
                     brandManifest(ctx.get("AndroidManifest.xml", true));
                     removeUnusedNativePayloads(ctx);
+                    stripUnusedAssetsAndModels(ctx);
                     copy(ctx, "native/arm64-v8a/libcompat16k.so", "lib/arm64-v8a/libcompat16k.so");
                     patchNativeLibrariesFor16Kb(ctx);
                     for (String bundle : Arrays.asList("feedback", "general", "setup", "platform"))
@@ -694,13 +735,12 @@ public final class VietTypePatches {
         insert(method(ctx,host + "settings/b;","q","Ljava/lang/String;","Lrl/b$a;","Lbo/a;","Lbo/a;"),0,"return-void");
     }
 
-    private static final ResourcePatch compactKeyboard = PatchKt.resourcePatch(
-        "Thu gọn dữ liệu bàn phím", "Bỏ tài nguyên của các tính năng đã tắt trong bản Telex.", false, b -> {
+    public static final ResourcePatch compactKeyboard = PatchKt.resourcePatch(
+        "Thu gọn dữ liệu bàn phím", "Bỏ model viết tay, từ điển tiếng Trung và tài nguyên không dùng.", true, b -> {
+            b.compatibleWith(target());
             b.dependsOn(vietnameseResources);
             b.execute(ctx -> {
-                for (String path : ctx.listApkEntries("")) {
-                    if (CompactPayloads.remove(path) && !path.startsWith("res/")) ctx.delete(path, null);
-                }
+                stripUnusedAssetsAndModels(ctx);
                 return Unit.INSTANCE;
             });
             return Unit.INSTANCE;
