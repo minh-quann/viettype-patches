@@ -272,7 +272,8 @@ public final class VietTypePatches {
         "com.tencent.mm.sandbox.ExceptionMonitorMMBroadcastReceiver",
         "io.sentry.android.core.SentryInitProvider",
         "io.sentry.android.core.SentryPerformanceProvider",
-        "com.tencent.rmonitor.launch.AppLaunchMonitorInstaller"
+        "com.tencent.rmonitor.launch.AppLaunchMonitorInstaller",
+        "com.tencent.upgrade.download.UpdateFileProvider"
     ));
 
     private static void brandManifest(File file) throws Exception {
@@ -800,6 +801,7 @@ public final class VietTypePatches {
                 if (types.equals(Arrays.asList(parameters))) {
                     if (m.getImplementation() != null) {
                         insert(m, 0, code);
+                        System.out.println("VietType: neutralized " + type + "->" + name);
                     }
                     return;
                 }
@@ -835,6 +837,45 @@ public final class VietTypePatches {
         suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/WxImeInterService;", "onStartCommand",
             "invoke-virtual {p0}, Landroid/app/Service;->stopSelf()V\nconst/4 v0, 0x2\nreturn v0",
             "Landroid/content/Intent;", "I", "I");
+
+        // Suppress BackgroundKiller (stops self-killing the main process which causes constant restart respawns and CPU battery spikes)
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/utils/d;", "a", "return-void");
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/utils/WxImeUtil;", "J1", "return-void");
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/utils/WxImeUtil;", "L1", "return-void", "I");
+
+        // Suppress restartKbInHide & background IPC restarts
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/WxHldService$a;", "h", "return-void", "Z", "Z", "Lbo/a;", "Lbo/a;");
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/WxHldService$a;", "i", "return-void", "Lcom/tencent/wetype/plugin/hld/WxHldService$a;", "Z", "Z", "Lbo/a;", "Lbo/a;", "I", "Ljava/lang/Object;");
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/WxHldService;", "f1", "return-void", "Z");
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/WxHldService$j0;", "invokeSuspend", "sget-object v0, Lsn/d0;->a:Lsn/d0;\nreturn-object v0", "Ljava/lang/Object;");
+
+        // Suppress Resource Center & dictionary online checks
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/rescenter/u;", "S", "const/4 v0, 0x0\nreturn v0");
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/rescenter/u;", "Z", "return-void");
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/rescenter/u;", "d0", "return-void");
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/rescenter/u;", "n0", "return-void", "J");
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/rescenter/f;", "e", "return-void");
+
+        // Suppress Tinker Patch Manager ("WxIme.PatchMgr") background checks
+        suppressMethod(ctx, "Lbl/d;", "c", "return-void", "Z");
+        suppressMethod(ctx, "Lbl/d;", "g", "return-void");
+        suppressMethod(ctx, "Lbl/d;", "h", "return-void");
+
+        // Suppress ROM Push Dispatcher and vendor SDK registrations
+        suppressMethod(ctx, "Lfm/a;", "c", "const/4 v0, 0x0\nreturn-object v0", "Landroid/content/Context;");
+        suppressMethod(ctx, "Lfm/a;", "d", "const/4 v0, 0x0\nreturn-object v0", "Landroid/content/Context;");
+        suppressMethod(ctx, "Lfm/a;", "e", "return-void", "Landroid/content/Context;", "Ljava/lang/String;", "J", "Lhm/a;");
+        suppressMethod(ctx, "Lcom/tencent/wetype/push/honor/a;", "a", "return-void", "Landroid/content/Context;", "Ljava/lang/String;", "J");
+        suppressMethod(ctx, "Lcom/tencent/wetype/push/honor/a;", "f", "const/4 v0, 0x0\nreturn v0", "Ljava/lang/String;", "J");
+        suppressMethod(ctx, "Lcom/tencent/wetype/push/huawei/a;", "a", "return-void", "Landroid/content/Context;", "Ljava/lang/String;", "J");
+        suppressMethod(ctx, "Lcom/tencent/wetype/push/huawei/a;", "f", "const/4 v0, 0x0\nreturn-object v0");
+        suppressMethod(ctx, "Lcom/tencent/wetype/push/mi/a;", "a", "return-void", "Landroid/content/Context;", "Ljava/lang/String;", "J");
+        suppressMethod(ctx, "Lcom/tencent/wetype/push/mi/a;", "f", "const/4 v0, 0x0\nreturn-object v0");
+        suppressMethod(ctx, "Lcom/tencent/wetype/push/vivo/b;", "a", "return-void", "Landroid/content/Context;", "Ljava/lang/String;", "J");
+        suppressMethod(ctx, "Lcom/tencent/wetype/push/vivo/b;", "f", "const/4 v0, 0x0\nreturn v0", "Ljava/lang/String;", "J");
+
+        // Suppress handwriting engine background processing
+        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/handwrite/b;", "s", "return-void");
     }
 
     public static final ResourcePatch compactKeyboard = PatchKt.resourcePatch(
