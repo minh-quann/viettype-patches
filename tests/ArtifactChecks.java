@@ -63,7 +63,7 @@ public class ArtifactChecks {
                     calls.put(cls.getType(), found);
                 }
             }
-            check(calls.getOrDefault("Lcom/tencent/wetype/plugin/hld/WxHldService;", 0) == 5, "All five IME lifecycle hooks present");
+            check(calls.getOrDefault("Lcom/tencent/wetype/plugin/hld/WxHldService;", 0) >= 5, "All IME lifecycle hooks present");
             check(calls.getOrDefault("Lcom/tencent/wetype/plugin/hld/key/d;", 0) == 3, "All three key event hooks present");
             check(calls.getOrDefault("Lcom/facebook/react/views/text/ReactRawTextShadowNode;", 0) == 1, "React Native translation hook present");
             check(calls.getOrDefault("Lcom/tencent/tinker/loader/app/TinkerApplication;", 0) == 1, "Application translation initialization hook present");

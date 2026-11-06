@@ -101,6 +101,7 @@ public final class Vietnamese {
 
     public static void start(InputMethodService service, EditorInfo info) {
         current = new WeakReference<>(service);
+        ScreenLockDismiss.register(service);
         VietnameseVoice.attach(service);
         ClipboardExtras.attach(service);
         clear();
@@ -158,6 +159,8 @@ public final class Vietnamese {
     }
 
     public static boolean active() { return current.get() != null && enabled && eligible; }
+
+    public static InputMethodService getCurrentService() { return current.get(); }
 
     public static void showInput() {
         InputMethodService service = current.get();
@@ -441,6 +444,7 @@ public final class Vietnamese {
 
     public static View wrap(InputMethodService service, View original) {
         if (original == null) return null;
+        ScreenLockDismiss.register(service);
         AdaptiveUi.observe(original);
         GlassFooter.attach(service,original);
         current = new WeakReference<>(service);

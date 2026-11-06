@@ -864,8 +864,15 @@ public final class VietTypePatches {
                 insert(method(ctx, SERVICE, "onStartInput", "Landroid/view/inputmethod/EditorInfo;", "Z"), 0,
                     "invoke-static/range {p0 .. p1}, " + EXT + "->start(Landroid/inputmethodservice/InputMethodService;Landroid/view/inputmethod/EditorInfo;)V");
                 insert(method(ctx, SERVICE, "onFinishInput"), 0, "invoke-static {}, " + EXT + "->stop()V");
-                insert(method(ctx, SERVICE, "onFinishInputView", "Z"), 0, "invoke-static {}, " + EXT + "->stop()V");
+                insert(method(ctx, SERVICE, "onFinishInputView", "Z"), 0,
+                    "invoke-static/range {p0 .. p1}, Lvn/honor/viettype/ScreenLockDismiss;->onFinishInputView(Landroid/inputmethodservice/InputMethodService;Z)V");
                 insert(method(ctx, SERVICE, "onWindowHidden"), 0, "invoke-static {}, " + EXT + "->stop()V");
+                MutableMethod computeInsets = method(ctx, SERVICE, "onComputeInsets", "Landroid/inputmethodservice/InputMethodService$Insets;");
+                for (int i = computeInsets.getImplementation().getInstructions().size() - 1; i >= 0; i--) {
+                    if (computeInsets.getImplementation().getInstructions().get(i).getOpcode() == Opcode.RETURN_VOID) {
+                        insert(computeInsets, i, "invoke-static/range {p0 .. p1}, Lvn/honor/viettype/ScreenLockDismiss;->onComputeInsets(Landroid/inputmethodservice/InputMethodService;Landroid/inputmethodservice/InputMethodService$Insets;)V");
+                    }
+                }
                 gate(method(ctx,
                     "Lcom/tencent/wetype/plugin/hld/reactnative/module/CallNativeMethodWithoutCallback;",
                     "navigateScene", "Landroid/app/Activity;", "Lcom/facebook/react/bridge/ReadableMap;"),
