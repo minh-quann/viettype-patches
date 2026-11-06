@@ -70,6 +70,23 @@ public final class GlassGpuBackdrop extends Drawable implements Choreographer.Fr
             public void onViewAttachedToWindow(View v){schedule();}
             public void onViewDetachedFromWindow(View v){stop();surface=null;}
         });
+        host.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            if(host.getForeground()==GlassGpuBackdrop.this && host.isAttachedToWindow() && host.isShown()){
+                if(!scheduled && (frame==null || needsCapture)) wake();
+            } else if (!host.isShown() && (frame!=null || watchedBridge!=null)){
+                stop();
+            }
+        });
+    }
+    public static void wakeAll(){
+        for(GlassGpuBackdrop b:bindings.values()){
+            if(b!=null && b.host.isAttachedToWindow() && b.host.isShown()) b.wake();
+        }
+    }
+    public static void stopAll(){
+        for(GlassGpuBackdrop b:bindings.values()){
+            if(b!=null) b.stop();
+        }
     }
     private void schedule(){schedule(0);}
     private void schedule(long delay){if(!scheduled){scheduled=true;if(delay==0)choreographer.postFrameCallback(this);else choreographer.postFrameCallbackDelayed(this,delay);}}
@@ -85,8 +102,7 @@ public final class GlassGpuBackdrop extends Drawable implements Choreographer.Fr
         if(host.getForeground()!=this || !host.isAttachedToWindow())return;
         if(!host.isShown()){
             if(frame!=null || watchedBridge!=null)stop();
-            // WeType keeps its backdrop attached between keyboard sessions.
-            if(!scheduled){scheduled=true;choreographer.postFrameCallbackDelayed(this,120);}
+            // Do not loop Choreographer when keyboard is hidden to eliminate CPU polling wakeups
             return;
         }
         IBinder bridge=GlassGpuProvider.bridge;

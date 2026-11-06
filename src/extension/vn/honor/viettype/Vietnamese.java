@@ -163,6 +163,7 @@ public final class Vietnamese {
         InputMethodService service = current.get();
         if (service == null) return;
         ScreenshotStore.startObserving();
+        GlassGpuBackdrop.wakeAll();
         initClipboardSettings(service);
         try {
             ClassLoader loader = service.getClass().getClassLoader();
@@ -200,7 +201,7 @@ public final class Vietnamese {
         clear();
     }
 
-    public static void stop() { suggestionHandler.removeCallbacks(refreshAfterTyping); VietnameseVoice.cancel();SpaceCursor.cancel();ScreenshotStore.stopObserving();
+    public static void stop() { suggestionHandler.removeCallbacks(refreshAfterTyping); VietnameseVoice.cancel();SpaceCursor.cancel();ScreenshotStore.stopObserving();AutoCaps.cancel();GlassGpuBackdrop.stopAll();
         finish();
         current.clear();
         closeNativeCandidates();previousWord="";
