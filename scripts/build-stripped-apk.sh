@@ -12,7 +12,8 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
 python3 "$script_dir/strip_feature_hbc.py" "$1" "$work/hermes.apk"
-javac -cp "$morphe" -d "$work" "$script_dir/StripFeatureDex.java"
+javac -cp "$morphe" -d "$work" "$script_dir/StripFeatureDex.java" \
+    "$script_dir/../src/patch/vn/honor/patches/CompactPayloads.java"
 java -Xmx4g -cp "$work:$morphe" StripFeatureDex "$work/hermes.apk" "$work/stripped.apk"
 "$3" -P 16 4 "$work/stripped.apk" "$2"
 "$3" -c -P 16 4 "$2"

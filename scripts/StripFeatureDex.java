@@ -1,5 +1,7 @@
+import vn.honor.patches.CompactPayloads;
 import com.android.tools.smali.dexlib2.*;
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
+import com.android.tools.smali.dexlib2.builder.BuilderInstruction;
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation;
 import com.android.tools.smali.dexlib2.builder.instruction.*;
 import com.android.tools.smali.dexlib2.iface.*;
@@ -233,7 +235,34 @@ public final class StripFeatureDex {
         if (method != original || method.getImplementation() == null) return method;
         String type = method.getDefiningClass();
         String name = method.getName();
-        if (type.equals("Lcom/tencent/mm/ui/t$a;") && name.equals("c")) return method;
+        if (type.equals("Lcom/tencent/mm/ui/t$a;") && name.equals("c")) {
+            // Keep the shared inflater. Only its WebView branch becomes an ordinary View.
+            MutableMethodImplementation body = new MutableMethodImplementation(method.getImplementation());
+            List<BuilderInstruction> instructions = body.getInstructions();
+            for (int i = 0; i < instructions.size(); i++) {
+                BuilderInstruction instruction = instructions.get(i);
+                if (instruction instanceof BuilderInstruction21c allocation
+                        && allocation.getOpcode() == Opcode.NEW_INSTANCE
+                        && allocation.getReference() instanceof TypeReference allocated
+                        && allocated.getType().equals(WEB_VIEW)) {
+                    body.replaceInstruction(i, new BuilderInstruction21c(Opcode.NEW_INSTANCE,
+                        allocation.getRegisterA(), new ImmutableTypeReference(VIEW)));
+                } else if (instruction instanceof BuilderInstruction35c call
+                        && call.getOpcode() == Opcode.INVOKE_DIRECT
+                        && call.getReference() instanceof MethodReference constructor
+                        && constructor.getDefiningClass().equals(WEB_VIEW)
+                        && constructor.getName().equals("<init>")) {
+                    body.replaceInstruction(i, new BuilderInstruction35c(call.getOpcode(),
+                        call.getRegisterCount(), call.getRegisterC(), call.getRegisterD(), call.getRegisterE(),
+                        call.getRegisterF(), call.getRegisterG(), new ImmutableMethodReference(VIEW,
+                            constructor.getName(), constructor.getParameterTypes(), constructor.getReturnType())));
+                }
+            }
+            Method inflater = new ImmutableMethod(type, name, method.getParameters(), method.getReturnType(),
+                method.getAccessFlags(), method.getAnnotations(), method.getHiddenApiRestrictions(), body);
+            if (usesWebView(inflater)) throw new IllegalStateException("WebView remains in shared inflater");
+            return inflater;
+        }
         if (!usesWebView(method)) return method;
         if (name.equals("<init>")) return removedConstructor(method);
         return defaultReturn(method);
@@ -353,32 +382,6 @@ public final class StripFeatureDex {
         return edges.keySet();
     }
 
-    private static final Set<String> STRIPPED_ASSETS = Set.of(
-        "assets/config/beta/hwd_hand_write.bin", "assets/config/beta/bwcn.bin",
-        "assets/config/beta/lmcn.bin", "assets/config/beta/ap.bin",
-        "assets/config/beta/noun_tag_dict.bin", "assets/config/beta/swbd86.bin",
-        "assets/config/beta/wpen.bin", "assets/config/beta/wltm.bin",
-        "assets/config/beta/wtid.bin", "assets/config/beta/bwcnen.bin",
-        "assets/config/beta/mdltr.bin", "assets/config/beta/editpinyin.bin",
-        "assets/config/beta/editwordt9.bin", "assets/config/beta/wkvc2e.bin",
-        "assets/config/beta/rsd.bin", "assets/config/beta/cell_dict.sc.zh",
-        "assets/config/beta/cell_dict.ssrc.zh", "assets/config/beta/wwkvc2e.bin",
-        "assets/config/beta/ln2py.bin",
-        "lib/arm64-v8a/libtensorflowlite_c.so",
-        "res/raw/model_16k_20210121_iter07.bin",
-        "res/raw/configure_16k_20221221_online.json");
-
-    private static boolean promotionalAsset(String name) {
-        if (STRIPPED_ASSETS.contains(name)) return true;
-        if (name.startsWith("assets/keyboard/output/")) {
-            return name.matches("assets/keyboard/output/(?:HandWrite|S27Handwrite|S28Handwrite|S1ChineseT9"
-                + "|S7Stroke|S8DoublePin|S9DoublePin|S17WuBi).*\\.json");
-        }
-        if (!name.startsWith("assets/assets/") && !name.startsWith("assets/apng/")) return false;
-        return name.matches("(?i).*(?:ask_?ai|text_?polish|banner_ai_text_image|icon_setup_ai|candidate_request_ai"
-            + "|handwrit|five.?strokes|_pinyin_|fuzzypinyin|pinxieplus_correction).*");
-    }
-
     private static boolean featureDrawable(String path) {
         return path.startsWith("res/drawable/") && path.endsWith(".xml")
             && !path.equals("res/drawable/icon_ai_send.xml")
@@ -426,7 +429,7 @@ public final class StripFeatureDex {
                 byte[] resourceTable = removeDrawablePayloads(source, removedDrawables);
                 for (ZipEntry entry : Collections.list(source.entries())) {
                     String name = entry.getName();
-                    if (promotionalAsset(name) || removedDrawables.contains(name)) { removedAssets++; continue; }
+                    if (CompactPayloads.remove(name) || removedDrawables.contains(name)) { removedAssets++; continue; }
                     if (name.matches("(?i)META-INF/(?:MANIFEST\\.MF|[^/]+\\.(?:SF|RSA|DSA|EC))")) continue;
                     ZipEntry replacementEntry = new ZipEntry(name);
                     if (!DEX.matcher(name).matches() && !name.equals("resources.arsc")
@@ -464,8 +467,11 @@ public final class StripFeatureDex {
                             MemoryDataStore store = new MemoryDataStore();
                             pool.writeTo(store);
                             byte[] data = store.getData();
-                            if (new String(data, java.nio.charset.StandardCharsets.ISO_8859_1).contains(RN_WEBVIEW))
-                                throw new IllegalStateException("Remaining native React WebView reference in " + name);
+                            for (var type : pool.typeSection.getItems()) {
+                                String descriptor = type.getKey().toString().replaceFirst("^\\[+", "");
+                                if (webType(descriptor) || removedWebClass(descriptor))
+                                    throw new IllegalStateException("Remaining WebView type " + descriptor + " in " + name);
+                            }
                             target.write(data);
                         }
                     }

@@ -1,5 +1,8 @@
 package vn.honor.viettype;
 import android.view.*;import android.widget.*;import java.util.*;
+import android.inputmethodservice.InputMethodService;
+import java.lang.ref.WeakReference;
+import org.robolectric.util.ReflectionHelpers;
 import org.junit.*;import org.junit.runner.RunWith;import org.robolectric.*;import org.robolectric.annotation.*;import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class) @Config(manifest=Config.NONE,sdk=34)
 public class CandidateToolbarTest {
@@ -10,6 +13,58 @@ public class CandidateToolbarTest {
   Candidate(){super(RuntimeEnvironment.getApplication());addView(original);addView(normal);original.addView(logo,new RelativeLayout.LayoutParams(45,60));logo.addView(image,new RelativeLayout.LayoutParams(25,25));RelativeLayout.LayoutParams p=new RelativeLayout.LayoutParams(200,60);p.addRule(ALIGN_PARENT_TOP);normal.addView(scroll,p);}
   TextView strike=new TextView(getContext()),suffix=new TextView(getContext());RelativeLayout strikeContainer=new RelativeLayout(getContext());public View getStrikeTv(){return strike;}public View getPendingInputSuffixTv(){return suffix;}public View getStrikeContainerRl(){return strikeContainer;}
   public View getLogoContainerRl(){return logo;}public View getNormalContainerRl(){return normal;}public View getAssociationContainerRv(){return scroll;}public View getLogoIv(){return image;}
+ }
+ public static class ClipboardCandidate extends Candidate implements View.OnClickListener {
+  final ImageView close = new ImageView(getContext());
+  final View right = new View(getContext());
+  View clicked;
+  boolean blocked;
+
+  public ImageView getCloseCandidateIv() { return close; }
+  public View getRightContainerLl() { return right; }
+
+  @Override public void onClick(View view) {
+   clicked = view;
+   blocked = Vietnamese.onHostCandidateClear();
+  }
+ }
+
+ @Test public void clipboardCloseLetsNativeToolbarClearWhileVietnameseIsActive() {
+  InputMethodService service = new InputMethodService();
+  WeakReference<?> previous = ReflectionHelpers.getStaticField(Vietnamese.class, "current");
+  ReflectionHelpers.setStaticField(Vietnamese.class, "current", new WeakReference<>(service));
+  try {
+   ClipboardCandidate candidate = new ClipboardCandidate();
+   assertTrue(Vietnamese.onHostCandidateClear());
+   CandidateToolbar.bindClipboardDismiss(candidate);
+   assertTrue(candidate.close.performClick());
+   assertSame(candidate.right, candidate.clicked);
+   assertFalse(candidate.blocked);
+   assertTrue(Vietnamese.onHostCandidateClear());
+  } finally {
+   ReflectionHelpers.setStaticField(Vietnamese.class, "current", previous);
+  }
+ }
+ @Test public void clipboardEntryTargetsRegisteredTabAndLeavesQuickSendAlone() {
+  Object panel = new Object() {
+   private final int I = 2;
+   final LinearLayout tabs = new LinearLayout(RuntimeEnvironment.getApplication());
+   final View clipboard = new View(tabs.getContext());
+   {
+    clipboard.setId(I);
+    tabs.addView(clipboard);
+   }
+   public LinearLayout getTabContainer() { return tabs; }
+   public void O(LinearLayout target, int id) { target.findViewById(id).setSelected(true); }
+  };
+  View clipboard = ((LinearLayout) ReflectionHelpers.getField(panel, "tabs")).findViewById(2);
+  android.os.Bundle request = new android.os.Bundle();
+  request.putInt("target_tab_index", 1);
+  ClipboardPanel.selectRequestedClipboard(panel, request);
+  assertFalse(clipboard.isSelected());
+  request.putInt("target_tab_index", 0);
+  ClipboardPanel.selectRequestedClipboard(panel, request);
+  assertTrue(clipboard.isSelected());
  }
  @Test public void hiddenNativePreeditCannotLeakOldMeAfterClosingSuggestions(){Candidate c=new Candidate();c.strike.setText("me");c.suffix.setText("me");CandidateToolbar.clearHostPreedit(c);assertEquals("",c.strike.getText().toString());assertEquals("",c.suffix.getText().toString());assertEquals(View.GONE,c.strikeContainer.getVisibility());}
  @Test public void suggestionsKeepOriginalMenuCenteredClickableAndRestoreGeometry(){

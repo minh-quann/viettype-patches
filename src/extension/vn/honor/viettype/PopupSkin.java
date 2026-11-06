@@ -1,5 +1,5 @@
 package vn.honor.viettype;
-import android.content.Context;import android.graphics.*;import android.graphics.drawable.Drawable;import android.view.View;
+import android.content.Context;import android.graphics.*;import android.graphics.drawable.Drawable;import android.view.View;import android.widget.ImageView;
 /** Share the host popup palette and the pressed key's corner geometry. */
 public final class PopupSkin {
  static float keyRadius;static boolean letterKey;
@@ -10,22 +10,73 @@ public final class PopupSkin {
  static boolean dark(View view){return Color.luminance(color(view,"ime_key_text_color",(view.getResources().getConfiguration().uiMode&48)==32?-1:0xff202124))>.5;}
  static Context context(View view){return new android.view.ContextThemeWrapper(view.getContext(),dark(view)?android.R.style.Theme_DeviceDefault:android.R.style.Theme_DeviceDefault_Light);}
  static int secondary(View view){int text=color(view,"ime_key_text_color",dark(view)?-1:0xff202124);return Color.argb(180,Color.red(text),Color.green(text),Color.blue(text));}
- public static boolean clearAllIcon(int icon) { return icon == 2131231198; }
+ private static final int CLEAR_ALL_ICON = 2131231198;
+ private static final int UNDO_ICON = 2131231208;
+ private static Rect deleteAnchorOnScreen;
+
+ public static boolean showActionLabel(int icon, boolean original) {
+  return icon != CLEAR_ALL_ICON && icon != UNDO_ICON && original;
+ }
+
+ public static void captureDeleteAnchor(Object key, View keyboard) {
+  deleteAnchorOnScreen = null;
+  try {
+   Rect bounds = new Rect((Rect) ClipboardExtras.call(key, "t"));
+   if (bounds.isEmpty()) return;
+   int[] screen = new int[2];
+   keyboard.getLocationOnScreen(screen);
+   bounds.offset(screen[0], screen[1]);
+   android.view.MotionEvent touch = (android.view.MotionEvent) ClipboardExtras.call(keyboard, "getLastMotionEvent");
+   if (touch != null && touch.getPointerCount() > 0) {
+    int pointer = touch.getPointerCount() - 1;
+    int x = Math.round(touch.getRawX() + touch.getX(pointer) - touch.getX());
+    int y = Math.round(touch.getRawY() + touch.getY(pointer) - touch.getY());
+    if (!bounds.contains(x, y)) bounds.offsetTo(x - bounds.width() / 2, y - bounds.height() / 2);
+   }
+   deleteAnchorOnScreen = bounds;
+  } catch (Exception ignored) {}
+ }
+
+ public static float deleteHitCoordinate(View popup, float coordinate, boolean vertical) {
+  try {
+   if (actionIcon(popup) != 0) {
+    return coordinate + (vertical ? popup.getTranslationY() : popup.getTranslationX());
+   }
+  } catch (Exception ignored) {}
+  return coordinate;
+ }
+
+ private static int actionIcon(View popup) throws Exception {
+  String type = String.valueOf(ClipboardExtras.call(popup, "getFloatViewType"));
+  if (type.equals("CLEAR_ALL")) return CLEAR_ALL_ICON;
+  return type.equals("RECALL") ? UNDO_ICON : 0;
+ }
 
  public static int actionWidth(Object popup) {
   if (!(popup instanceof View)) return 0;
+  View view = (View) popup;
   try {
-   View view = (View) popup;
-   String type = String.valueOf(ClipboardExtras.call(popup, "getFloatViewType"));
-   if (type.equals("CLEAR_ALL")) return ClipboardExtras.dp(view, 42);
-   if (type.equals("RECALL")) {
-    Paint paint = new Paint(3);
-    paint.setTextSize(15 * view.getResources().getDisplayMetrics().scaledDensity);
-    return Math.max(ClipboardExtras.dp(view, 96),
-        (int) Math.ceil(paint.measureText("Hoàn tác")) + ClipboardExtras.dp(view, 52));
-   }
-  } catch (Exception ignored) {}
-  return 0;
+   return actionIcon(view) == 0 ? 0 : ClipboardExtras.dp(view, 44);
+  } catch (Exception ignored) { return 0; }
+ }
+
+ public static void bindAction(View popup, Object holder) {
+  try {
+   int resource = actionIcon(popup);
+   if (resource == 0) return;
+   View item = (View) ClipboardExtras.call(holder, "a");
+   item.findViewById(1).setVisibility(View.GONE);
+   ImageView icon = item.findViewById(3);
+   icon.setImageResource(resource);
+   icon.setVisibility(View.VISIBLE);
+   icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+   android.view.ViewGroup.LayoutParams size = icon.getLayoutParams();
+   size.width = size.height = ClipboardExtras.dp(popup, 26);
+   icon.setLayoutParams(size);
+   item.setContentDescription(resource == CLEAR_ALL_ICON ? "Vuốt lên để xóa tất cả" : "Vuốt xuống để hoàn tác");
+  } catch (Exception e) {
+   android.util.Log.w("VietType", "Cannot bind delete gesture icon", e);
+  }
  }
 
  public static void fit(Object object) {
@@ -42,30 +93,30 @@ public final class PopupSkin {
     view.setScaleY(.9f);
    }
    if (!type.equals("CLEAR_ALL") && !type.equals("RECALL")) return;
-   int margin = ClipboardExtras.dp(view, 6);
-   int left = view.getLeft(), top = view.getTop();
-   if (type.equals("CLEAR_ALL")) {
-    Rect anchor = (Rect) ClipboardExtras.call(object, "getAnchorBounds");
-    if (anchor != null) {
-     int[] position = new int[2];
-     parent.getLocationInWindow(position);
-     left = anchor.right - position[0] - view.getWidth();
-     top = anchor.top - position[1] - view.getHeight() - margin;
-    }
-    View icon = view.findViewById(3);
-    if (icon != null) {
-     int[] iconPosition = new int[2], popupPosition = new int[2];
-     icon.getLocationInWindow(iconPosition);
-     view.getLocationInWindow(popupPosition);
-     icon.setTranslationX(icon.getTranslationX()
-         + popupPosition[0] + (view.getWidth() - icon.getWidth()) / 2f - iconPosition[0]);
-    }
-    view.setContentDescription("Vuốt lên để xóa tất cả");
+   View icon = view.findViewById(3);
+   if (icon == null || !(icon.getParent() instanceof View)) return;
+   View item = (View) icon.getParent();
+   icon.setTranslationX((item.getWidth() - icon.getWidth()) / 2f - icon.getLeft());
+   icon.setTranslationY((item.getHeight() - icon.getHeight()) / 2f - icon.getTop());
+   int[] parentScreen = new int[2];
+   parent.getLocationOnScreen(parentScreen);
+   Rect anchor = deleteAnchorOnScreen;
+   if (anchor == null) {
+    Rect original = (Rect) ClipboardExtras.call(object, "getAnchorBounds");
+    if (original == null) return;
+    int[] window = new int[2];
+    parent.getLocationInWindow(window);
+    anchor = new Rect(original);
+    anchor.offset(parentScreen[0] - window[0], parentScreen[1] - window[1]);
    }
-   int x = Math.max(margin, Math.min(left, parent.getWidth() - view.getWidth() - margin));
-   int y = Math.max(margin, Math.min(top, parent.getHeight() - view.getHeight() - margin));
-   view.setTranslationX(x - view.getLeft());
-   view.setTranslationY(y - view.getTop());
+   int[] itemScreen = new int[2];
+   item.getLocationOnScreen(itemScreen);
+   int gap = ClipboardExtras.dp(view, 4);
+   float left = Math.max(parentScreen[0] + gap, Math.min(anchor.exactCenterX() - item.getWidth() / 2f,
+       parentScreen[0] + parent.getWidth() - item.getWidth() - gap));
+   float top = Math.max(parentScreen[1], anchor.top - gap - item.getHeight());
+   view.setTranslationX(view.getTranslationX() + left - itemScreen[0]);
+   view.setTranslationY(view.getTranslationY() + top - itemScreen[1]);
   } catch (Exception ignored) {}
  }
  static float nativeRadius(View view){float radius=keyRadius>0?keyRadius:ClipboardExtras.dp(view,8);try{Class<?> q=Class.forName("com.tencent.wetype.plugin.hld.floatview.q");Object config=ClipboardExtras.call(q.getField("a").get(null),"t");radius=((Number)ClipboardExtras.call(config,"h")).floatValue();}catch(Exception ignored){}return radius;}

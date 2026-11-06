@@ -22,7 +22,128 @@ public final class WorldTranslation {
   parent.getViewTreeObserver().addOnPreDrawListener(()->{for(View v:saved.nativeControls){v.setAlpha(0);v.setClickable(false);v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}return true;});return h;
  }
  public static void label(Object panel){try{((TextView)ClipboardExtras.field(panel,"I")).setText(header(""));Header h=headerView(panel);h.from.setText(VietnameseFeatures.name(source()));h.to.setText(VietnameseFeatures.name(target()));h.from.setContentDescription("Ngôn ngữ nguồn: "+VietnameseFeatures.name(source()));h.to.setContentDescription("Dịch sang: "+VietnameseFeatures.name(target()));}catch(Exception e){ClipboardExtras.error(e);}}
- public static void bind(Object panel){if(!(panel instanceof View))return;current=new WeakReference<>(panel);try{EditText input=(EditText)ClipboardExtras.field(panel,"z");input.setHint("Nhập nội dung cần dịch");((TextView)ClipboardExtras.field(panel,"E")).setText("Thu gọn");((TextView)ClipboardExtras.field(panel,"A")).setText("Chạm để tiếp tục nhập");label(panel);Class.forName("com.tencent.wetype.plugin.hld.translatingwhilewriting.r").getMethod("d",int.class).invoke(null,target());}catch(Exception e){ClipboardExtras.error(e);}}
+ public static void bind(Object panel){
+  if(!(panel instanceof View))return;
+  current=new WeakReference<>(panel);
+  try{
+   EditText input=(EditText)ClipboardExtras.field(panel,"z");
+   input.setHint("Nhập nội dung cần dịch");
+   ((TextView)ClipboardExtras.field(panel,"E")).setText("Thu gọn");
+   ((TextView)ClipboardExtras.field(panel,"A")).setText("Chạm để tiếp tục nhập");
+   label(panel);
+   Class.forName("com.tencent.wetype.plugin.hld.translatingwhilewriting.r").getMethod("d",int.class).invoke(null,target());
+   View panelView=(View)panel;
+   panelView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+    @Override public void onViewAttachedToWindow(View v){updateHideButton(true);}
+    @Override public void onViewDetachedFromWindow(View v){updateHideButton(false);current=new WeakReference<>(null);}
+   });
+   updateHideButton(true);
+   panelView.post(()->updateHideButton(true));
+  }catch(Exception e){ClipboardExtras.error(e);}
+ }
+ public static boolean isTranslating(){
+  Object p=current.get();
+  if(p instanceof View&&((View)p).isAttachedToWindow())return true;
+  try{
+   Class<?> q=Class.forName("com.tencent.wetype.plugin.hld.translatingwhilewriting.q");
+   Object inst=q.getField("a").get(null);
+   return ((Boolean)ClipboardExtras.call(inst,"t0")).booleanValue();
+  }catch(Throwable ignored){return false;}
+ }
+ public static int overrideToolbarIcon(Integer num){
+  if(num!=null&&num.intValue()==64&&isTranslating()){
+   return 2131231372; // icon_toolbar_close
+  }
+  return 0;
+ }
+ public static Object handleHideKeyboard(){
+  if(isTranslating()){
+   closeTranslation();
+   return Boolean.TRUE;
+  }
+  return null;
+ }
+ public static void closeTranslation(){
+  try{
+   Object panel=current.get();
+   if(panel!=null){
+    View closeBtn=(View)ClipboardExtras.field(panel,"E");
+    if(closeBtn!=null){
+     closeBtn.performClick();
+     updateHideButton(false);
+     return;
+    }
+   }
+  }catch(Throwable ignored){}
+  try{
+   Class<?> q=Class.forName("com.tencent.wetype.plugin.hld.translatingwhilewriting.q");
+   Object inst=q.getField("a").get(null);
+   java.lang.reflect.Method q0=null;
+   for(java.lang.reflect.Method m:q.getMethods()){
+    if(m.getName().equals("Q0")&&m.getParameterTypes().length==6){q0=m;break;}
+   }
+   if(q0!=null)q0.invoke(null,inst,false,false,null,6,null);
+  }catch(Exception t){ClipboardExtras.error(t);}
+  updateHideButton(false);
+ }
+ static View findHideButton(View panel){
+  if(panel!=null){
+   View root=panel.getRootView();
+   if(root!=null){
+    View btn=root.findViewById(2131296685);
+    if(btn!=null)return btn;
+   }
+  }
+  try{
+   Class<?> n0=Class.forName("com.tencent.wetype.plugin.hld.model.n0");
+   Object inst=n0.getField("a").get(null);
+   View cv=(View)ClipboardExtras.call(inst,"s0");
+   if(cv!=null){
+    View btn=cv.findViewById(2131296685);
+    if(btn!=null)return btn;
+   }
+  }catch(Throwable ignored){}
+  return null;
+ }
+ static ImageView findImageView(View v){
+  if(v instanceof ImageView)return (ImageView)v;
+  if(v instanceof ViewGroup){
+   ViewGroup g=(ViewGroup)v;
+   for(int i=0;i<g.getChildCount();i++){
+    ImageView found=findImageView(g.getChildAt(i));
+    if(found!=null)return found;
+   }
+  }
+  return null;
+ }
+ static void updateHideButton(boolean translating){
+  View host=current.get() instanceof View?(View)current.get():null;
+  View btn=findHideButton(host);
+  if(btn==null)return;
+  ImageView iv=btn.findViewById(2131296693);
+  if(iv==null)iv=findImageView(btn);
+  if(iv!=null){
+   if(translating){
+    iv.setImageResource(2131231372); // icon_toolbar_close
+    iv.setContentDescription("Đóng dịch");
+   }else{
+    iv.setImageResource(2131231388); // icon_toolbar_hide_keyboard
+    iv.setContentDescription("Thu bàn phím");
+   }
+  }
+  if(translating){
+   btn.setOnClickListener(v->closeTranslation());
+  }else{
+   btn.setOnClickListener(v->hideKeyboard(v));
+  }
+ }
+ static void hideKeyboard(View v){
+  try{
+   Class<?> service=Class.forName("com.tencent.wetype.plugin.hld.WxHldService");
+   Object e=ClipboardExtras.call(service.getField("E").get(null),"e");
+   if(e!=null)ClipboardExtras.call(e,"requestHideSelf",new Class<?>[]{int.class},0);
+  }catch(Throwable ignored){}
+ }
  /** Auto-detect cannot become a target; use the keyboard's Vietnamese default on reversal. */
  static void swap(Object panel){int from=source(),to=target();if(from==0)from=to==6?2:6;prefs().edit().putInt("source",to).putInt("target",from).apply();apply(panel);}
  static void apply(Object panel){try{Class.forName("com.tencent.wetype.plugin.hld.translatingwhilewriting.r").getMethod("d",int.class).invoke(null,target());label(panel);ClipboardExtras.call(panel,"t0",new Class<?>[]{int.class},0);Class<?> q=Class.forName("com.tencent.wetype.plugin.hld.translatingwhilewriting.q");Object manager=q.getField("a").get(null);EditText input=(EditText)ClipboardExtras.field(panel,"z");ClipboardExtras.call(manager,"T0",new Class<?>[]{CharSequence.class},input.getText());}catch(Exception e){ClipboardExtras.error(e);}}
