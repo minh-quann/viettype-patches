@@ -788,7 +788,7 @@ public final class VietTypePatches {
             + "invoke-direct {v0}, Lcom/facebook/hermes/reactexecutor/a;-><init>()V\nreturn-object v0");
         String base = "Lcom/tencent/mm/ui/f;";
         String chat = host + "aichat/activity/AiChatActivity;";
-        for (String activity : Arrays.asList(chat, host + "ui/HldWebViewUI;", host + "ui/HldPrivacyInfoUI;",
+        for (String activity : Arrays.asList(chat, host + "ui/HldWebViewUI;",
             host + "ui/feedback/HldFeedbackUI;", host + "ui/feedback/HldFeedbackScaleImageUI;"))
             closeActivity(ctx,activity,base);
         closeActivity(ctx,"Lcom/tencent/upgrade/ui/UpgradeActiveActivity;","Landroid/app/Activity;");
@@ -803,6 +803,9 @@ public final class VietTypePatches {
 
         // Suppress Chinese cloud predictive input (open_cloud_input)
         suppressMethod(ctx, host + "feature/a;", "L1", "const/4 v0, 0x0\nreturn v0");
+
+        // Privacy consent auto-agreed to prevent initial dialog blocking settings
+        insert(method(ctx, host + "utils/a3;", "D0"), 0, "const/4 v0, 0x1\nreturn v0");
 
         // Suppress update checks & Shiply update manager
         suppressMethod(ctx, host + "upgrade/shiply/n;", "q", "return-void", "Z", host + "upgrade/shiply/n$a;");
@@ -948,6 +951,15 @@ public final class VietTypePatches {
 
         // Suppress handwriting engine background processing
         suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/handwrite/b;", "s", "return-void");
+
+        // Suppress Halley cloud network telemetry & reporting
+        suppressMethod(ctx, "Lra/c;", "run", "return-void");
+        suppressMethod(ctx, "Lma/a;", "a", "const/4 v0, 0x0\nreturn v0", "[B", "I", "Z", "Ljava/lang/Object;", "Lcom/tencent/halley/common/c/b$a;", "I");
+
+        // Suppress Bugly CrashReport background network upload
+        suppressMethod(ctx, "Lcom/tencent/feedback/eup/CrashReport;", "initCrashReport", "return-void", "Landroid/content/Context;", "Ljava/lang/String;", "Z");
+        suppressMethod(ctx, "Lcom/tencent/feedback/eup/CrashReport;", "initCrashReport", "return-void", "Landroid/content/Context;", "Ljava/lang/String;", "Z", "Lcom/tencent/feedback/eup/c;");
+        suppressMethod(ctx, "Lcom/tencent/feedback/eup/CrashReport;", "initCrashReport", "return-void", "Landroid/content/Context;", "Ljava/lang/String;", "Z", "Lcom/tencent/feedback/eup/c;", "J");
     }
 
     public static final ResourcePatch compactKeyboard = PatchKt.resourcePatch(
