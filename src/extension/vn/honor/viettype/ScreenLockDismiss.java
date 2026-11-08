@@ -60,7 +60,7 @@ public final class ScreenLockDismiss {
      * so that Android can automatically restore the keyboard when returning to the chat app.
      */
     public static void onFinishInputView(InputMethodService service, boolean finishingInput) {
-        Vietnamese.stop();
+        Vietnamese.finishInput();
     }
 
     /**

@@ -40,7 +40,7 @@ public final class KeyGestures {
      lastTypingTouch=SystemClock.uptimeMillis();
      if(contains(space,x,y))kind=1;
      else{
-      boolean vietnamese=Vietnamese.active();
+      boolean vietnamese=Vietnamese.telexActive();
       findAccent(keyboard,"chSwitch",x,y,vietnamese);
       if(kind==0)findAccent(keyboard,"enSwitch",x,y,vietnamese);
       if(kind==0){

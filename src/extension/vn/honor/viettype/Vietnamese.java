@@ -39,7 +39,7 @@ public final class Vietnamese {
     }
     static InputMethodService inputService(){return current.get();}
     private static void remember(String word){if(learnAllowed&&personal!=null){personal.learn(previousWord,word);previousWord=UserWords.clean(word);}}
-    public static boolean onHostCandidates(Object view){if(current.get()==null||publishing)return false;if(view instanceof View)nativeCandidateView=new WeakReference<>((View)view);if(!active())return true;if(!hostRefreshPosted){hostRefreshPosted=true;InputMethodService service=current.get();if(service!=null)new android.os.Handler(service.getMainLooper()).post(()->{hostRefreshPosted=false;refresh();});}return true;}
+    public static boolean onHostCandidates(Object view){if(publishing)return false;if(view instanceof View)nativeCandidateView=new WeakReference<>((View)view);if(current.get()==null||!active())return true;if(!hostRefreshPosted){hostRefreshPosted=true;InputMethodService service=current.get();if(service!=null)new android.os.Handler(service.getMainLooper()).post(()->{hostRefreshPosted=false;refresh();});}return true;}
     public static boolean onHostCandidateClear(){return active()&&!publishing&&!closing;}
 
 
@@ -104,27 +104,36 @@ public final class Vietnamese {
         ScreenLockDismiss.register(service);
         VietnameseVoice.attach(service);
         ClipboardExtras.attach(service);
-        clear();
-        forgetSpacedWord();
         hideUnderline = NativeSettings.option(service, "hide_composing_underline", true);
         AutoCaps.init(service);
         android.content.SharedPreferences prefs=service.getSharedPreferences("viettype",0);
-        if(prefs.getInt("input_model_version",0)<18)prefs.edit().putBoolean("enabled",true).putInt("input_model_version",18).apply();
+        if(prefs.getInt("input_model_version",0)<19)prefs.edit().putBoolean("enabled",true).putInt("input_model_version",19).apply();
         enabled=prefs.getBoolean("enabled",true);
         int type = info == null ? 0 : info.inputType;
-        int variation = type & InputType.TYPE_MASK_VARIATION;
-        rawEditor = info != null && (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_NULL;
-        eligible = rawEditor || ((type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
-            && variation != InputType.TYPE_TEXT_VARIATION_PASSWORD
-            && variation != InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-            && variation != InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
-            && variation != InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-            && variation != InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
-            && variation != InputType.TYPE_TEXT_VARIATION_URI);
-        learnAllowed=eligible&&!rawEditor&&(info==null||(info.imeOptions&EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)==0);
+        InputConnection ic = connection();
+        boolean transientNullRestart = type == 0 && service != null && service.isInputViewShown() && raw.length() > 0 && !rawEditor;
+        boolean continuingWord = transientNullRestart || (raw.length() > 0 && rendered.length() > 0 && ic != null && matchesEditor(ic, rendered));
+        if (!continuingWord) {
+            clear();
+            forgetSpacedWord();
+            previousWord="";
+        }
+        if (!transientNullRestart) {
+            int variation = type & InputType.TYPE_MASK_VARIATION;
+            rawEditor = info != null && (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_NULL;
+            eligible = rawEditor || ((type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
+                && variation != InputType.TYPE_TEXT_VARIATION_PASSWORD
+                && variation != InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                && variation != InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD);
+            learnAllowed=eligible&&!rawEditor&&(info==null||(info.imeOptions&EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)==0);
+            if (!continuingWord || (info != null && info.initialSelEnd >= 0)) {
+                expected = info == null ? -1 : info.initialSelEnd;
+            }
+        }
         if(personal==null)personal=new UserWords(new java.io.File(service.getFilesDir(),"buwin-user-words.json"));
-        previousWord="";displayedView=null;displayedWords=new ArrayList<>();
-        expected = info == null ? -1 : info.initialSelEnd;
+        if (!continuingWord) {
+            displayedView=null;displayedWords=new ArrayList<>();
+        }
         Translator.init(service);
         initReflection(service.getClassLoader());
         initClipboardSettings(service);
@@ -158,13 +167,22 @@ public final class Vietnamese {
         refresh();
     }
 
-    public static boolean active() { return current.get() != null && enabled && eligible; }
+    public static boolean active() { return current.get() != null && eligible; }
+    public static boolean telexActive() { return active() && enabled; }
 
     public static InputMethodService getCurrentService() { return current.get(); }
 
     public static void showInput() {
-        InputMethodService service = current.get();
+        showInput(current.get());
+    }
+
+    public static void showInput(InputMethodService service) {
+        if (service != null) current = new WeakReference<>(service);
+        else service = current.get();
         if (service == null) return;
+        if (raw.length() == 0) {
+            start(service, service.getCurrentInputEditorInfo());
+        }
         ScreenshotStore.startObserving();
         GlassGpuBackdrop.wakeAll();
         initClipboardSettings(service);
@@ -204,9 +222,21 @@ public final class Vietnamese {
         clear();
     }
 
+    public static void finishInput() {
+        InputMethodService service = current.get();
+        if (service != null && service.isInputViewShown()) {
+            // Keep active composing state across in-place restartInput() calls while keyboard is visible.
+            return;
+        }
+        suggestionHandler.removeCallbacks(refreshAfterTyping);
+        finish();
+        closeNativeCandidates();
+        previousWord = "";
+        expected = -1;
+    }
+
     public static void stop() { suggestionHandler.removeCallbacks(refreshAfterTyping); VietnameseVoice.cancel();SpaceCursor.cancel();ScreenshotStore.stopObserving();AutoCaps.cancel();GlassGpuBackdrop.stopAll();
         finish();
-        current.clear();
         closeNativeCandidates();previousWord="";
         expected = -1;
     }
@@ -215,6 +245,10 @@ public final class Vietnamese {
         AutoCaps.schedule();
         if (start < 0 || end < 0) return;
         if (raw.length() == 0) { expected = end; if(start==0&&end==0){previousWord="";refresh();} return; }
+        if (start == expected && end > start && committedWord) {
+            // Preserve active Telex state when browser omnibox appends inline autocomplete selection.
+            return;
+        }
         if (start == end && committedWord && expected >= 0 && end != expected && oldEnd != expected) {
             // The editor can report an older commit after a newer key has already been sent.
             return;
@@ -307,12 +341,12 @@ public final class Vietnamese {
                     if (raw.length() == 0) committedWord = hideUnderline || rawEditor;
                     String previous = rendered;
                     raw.append(c);
-                    rendered = Telex.render(raw.toString());
+                    rendered = enabled ? Telex.render(raw.toString()) : raw.toString();
                     if (committedWord && !rendered.startsWith(previous) && !matchesEditor(ic, previous)) {
                         raw.setLength(0);
                         raw.append(c);
                         previous = "";
-                        rendered = Telex.render(raw.toString());
+                        rendered = enabled ? Telex.render(raw.toString()) : raw.toString();
                         expected = -1;
                     }
                     if (!writeWord(ic, previous)) {

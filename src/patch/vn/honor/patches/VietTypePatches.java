@@ -1132,7 +1132,7 @@ public final class VietTypePatches {
                 // IME service lifecycle
                 insert(method(ctx, SERVICE, "onStartInput", "Landroid/view/inputmethod/EditorInfo;", "Z"), 0,
                     "invoke-static/range {p0 .. p1}, " + EXT + "->start(Landroid/inputmethodservice/InputMethodService;Landroid/view/inputmethod/EditorInfo;)V");
-                insert(method(ctx, SERVICE, "onFinishInput"), 0, "invoke-static {}, " + EXT + "->stop()V");
+                insert(method(ctx, SERVICE, "onFinishInput"), 0, "invoke-static {}, " + EXT + "->finishInput()V");
                 insert(method(ctx, SERVICE, "onFinishInputView", "Z"), 0,
                     "invoke-static/range {p0 .. p1}, Lvn/honor/viettype/ScreenLockDismiss;->onFinishInputView(Landroid/inputmethodservice/InputMethodService;Z)V");
                 insert(method(ctx, SERVICE, "onWindowHidden"), 0, "invoke-static {}, " + EXT + "->stop()V");
@@ -1151,7 +1151,7 @@ public final class VietTypePatches {
                     if (show.getImplementation().getInstructions().get(i).getOpcode() == Opcode.RETURN_VOID) {
                         show.getImplementation().replaceInstruction(i,
                             new com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x(Opcode.NOP));
-                        insert(show, i+1, "invoke-static {}, " + EXT + "->showInput()V\nreturn-void");
+                        insert(show, i+1, "invoke-static/range {p0 .. p0}, " + EXT + "->showInput(Landroid/inputmethodservice/InputMethodService;)V\nreturn-void");
                     }
                 }
                 insert(method(ctx, SERVICE, "onUpdateSelection", "I", "I", "I", "I", "I", "I"), 0,
