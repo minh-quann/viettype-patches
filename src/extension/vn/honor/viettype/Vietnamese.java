@@ -26,7 +26,7 @@ public final class Vietnamese {
     private static volatile Lexicon lexicon;
     private static int expected = -1;
     private static boolean hideUnderline, committedWord, rawEditor;
-    private static String spacedRaw = "", spacedWord = "";
+    private static String spacedRaw = "", spacedWord = "", spacedPrevWord = "";
     private static int spacedEnd = -1;
     private static UserWords personal;
     private static boolean learnAllowed, publishing, closing, hostRefreshPosted;
@@ -38,7 +38,19 @@ public final class Vietnamese {
         Compat16k.init();
     }
     static InputMethodService inputService(){return current.get();}
-    private static void remember(String word){if(learnAllowed&&personal!=null){personal.learn(previousWord,word);previousWord=UserWords.clean(word);}}
+    private static void remember(String word) {
+        String clean = UserWords.clean(word);
+        if (learnAllowed && personal != null) personal.learn(previousWord, word);
+        if (!clean.isEmpty()) previousWord = clean;
+    }
+    private static String extractLastWord(CharSequence text) {
+        if (text == null || text.length() == 0) return "";
+        int end = text.length();
+        while (end > 0 && Character.isWhitespace(text.charAt(end - 1))) end--;
+        int start = end;
+        while (start > 0 && Character.isLetter(text.charAt(start - 1))) start--;
+        return start < end ? UserWords.clean(text.subSequence(start, end).toString()) : "";
+    }
     public static boolean onHostCandidates(Object view){if(publishing)return false;if(view instanceof View)nativeCandidateView=new WeakReference<>((View)view);if(current.get()==null||!active())return true;if(!hostRefreshPosted){hostRefreshPosted=true;InputMethodService service=current.get();if(service!=null)new android.os.Handler(service.getMainLooper()).post(()->{hostRefreshPosted=false;refresh();});}return true;}
     public static boolean onHostCandidateClear(){return active()&&!publishing&&!closing;}
 
@@ -113,10 +125,15 @@ public final class Vietnamese {
         InputConnection ic = connection();
         boolean transientNullRestart = type == 0 && service != null && service.isInputViewShown() && raw.length() > 0 && !rawEditor;
         boolean continuingWord = transientNullRestart || (raw.length() > 0 && rendered.length() > 0 && ic != null && matchesEditor(ic, rendered));
+        boolean continuingContext = !continuingWord && service != null && service.isInputViewShown()
+            && !previousWord.isEmpty()
+            && (type == 0 || (ic != null && previousWord.equalsIgnoreCase(extractLastWord(ic.getTextBeforeCursor(64, 0)))));
         if (!continuingWord) {
             clear();
-            forgetSpacedWord();
-            previousWord="";
+            if (!continuingContext) {
+                forgetSpacedWord();
+                previousWord = "";
+            }
         }
         if (!transientNullRestart) {
             int variation = type & InputType.TYPE_MASK_VARIATION;
@@ -131,7 +148,7 @@ public final class Vietnamese {
             }
         }
         if(personal==null)personal=new UserWords(new java.io.File(service.getFilesDir(),"buwin-user-words.json"));
-        if (!continuingWord) {
+        if (!continuingWord && !continuingContext) {
             displayedView=null;displayedWords=new ArrayList<>();
         }
         Translator.init(service);
@@ -244,7 +261,17 @@ public final class Vietnamese {
     public static void selection(int oldStart, int oldEnd, int start, int end, int composingStart, int composingEnd) {
         AutoCaps.schedule();
         if (start < 0 || end < 0) return;
-        if (raw.length() == 0) { expected = end; if(start==0&&end==0){previousWord="";refresh();} return; }
+        if (raw.length() == 0) {
+            expected = end;
+            if (start == 0 && end == 0 && !rawEditor) {
+                previousWord = "";
+                refresh();
+            } else if (start != end) {
+                previousWord = "";
+                refresh();
+            }
+            return;
+        }
         if (start == expected && end > start && committedWord) {
             // Preserve active Telex state when browser omnibox appends inline autocomplete selection.
             return;
@@ -270,7 +297,7 @@ public final class Vietnamese {
     }
 
     private static void forgetSpacedWord() {
-        spacedRaw = spacedWord = "";
+        spacedRaw = spacedWord = spacedPrevWord = "";
         spacedEnd = -1;
     }
 
@@ -362,9 +389,15 @@ public final class Vietnamese {
                 } else {
                     String resumeRaw = c == ' ' ? raw.toString() : "";
                     String resumeWord = c == ' ' ? rendered : "";
-                    if(raw.length()>0)remember(rendered);
+                    String resumePrev = previousWord;
+                    if (raw.length() > 0) {
+                        remember(rendered);
+                    } else if (Character.isWhitespace(c) && previousWord.isEmpty()) {
+                        String last = extractLastWord(ic.getTextBeforeCursor(64, 0));
+                        if (!last.isEmpty()) previousWord = last;
+                    }
                     finish();
-                    if(!Character.isWhitespace(c))previousWord="";
+                    if (!Character.isWhitespace(c)) previousWord = "";
                     String value = String.valueOf(c);
                     if (Character.isHighSurrogate(c) && i + 1 < text.length()) value += text.charAt(++i);
                     boolean written = commitText(ic, value);
@@ -372,6 +405,7 @@ public final class Vietnamese {
                     if (written && !resumeRaw.isEmpty()) {
                         spacedRaw = resumeRaw;
                         spacedWord = resumeWord;
+                        spacedPrevWord = resumePrev;
                         spacedEnd = expected;
                     }
                 }
@@ -382,7 +416,8 @@ public final class Vietnamese {
         }
         AutoCaps.schedule();
         suggestionHandler.removeCallbacks(refreshAfterTyping);
-        suggestionHandler.postDelayed(refreshAfterTyping,32);
+        if (raw.length() == 0 && !previousWord.isEmpty()) refresh();
+        suggestionHandler.postDelayed(refreshAfterTyping, 32);
         return true;
     }
 
@@ -420,6 +455,7 @@ public final class Vietnamese {
                         && ic.deleteSurroundingTextInCodePoints(1, 0)) {
                     raw.append(spacedWord);
                     rendered = spacedWord;
+                    previousWord = spacedPrevWord;
                     committedWord = true;
                     if (expected >= 0) expected--;
                     forgetSpacedWord();
@@ -430,6 +466,10 @@ public final class Vietnamese {
                 deleteKey(ic);
             } else deleteKey(ic);
             forgetSpacedWord();
+            CharSequence afterDel = ic.getTextBeforeCursor(2, 0);
+            if (afterDel == null || afterDel.length() == 0 || !Character.isWhitespace(afterDel.charAt(afterDel.length() - 1))) {
+                previousWord = "";
+            }
             expected = -1;
         }
         AutoCaps.update();
@@ -545,6 +585,17 @@ public final class Vietnamese {
         {"không cần","phải","dùng","thiết"},
         {"không thể","nào","làm","dùng"},
         {"cách nào","để","khác","mà"},
+        {"làm sao","để","biết","cho"},
+        {"hôm nay","có","đi","làm"},
+        {"bây giờ","phải","làm","mình"},
+        {"tại sao","lại","không","vậy"},
+        {"vì sao","lại","không","vậy"},
+        {"như thế","nào","này","đó"},
+        {"như vậy","thì","là","không"},
+        {"có phải","là","không","bạn"},
+        {"cảm ơn","bạn","nhiều","anh"},
+        {"xin chào","bạn","anh","chị"},
+        {"xin lỗi","bạn","vì","nhé"},
         {"cách","nào","đây","làm"},
         {"nào","để","khác","mà"},
         {"mà","không","có","lại"},
@@ -554,14 +605,147 @@ public final class Vietnamese {
         {"muốn","biết","làm","tìm"},
         {"tìm","hiểu","kiếm","cách"},
         {"như","thế","vậy","sau"},
-        {"được","không","rồi","gì"}
+        {"được","không","rồi","gì"},
+        {"tôi","không","đang","muốn"},
+        {"mình","không","đang","có"},
+        {"bạn","có","đang","ơi"},
+        {"anh","ơi","ấy","có"},
+        {"em","ơi","không","đang"},
+        {"chị","ơi","ấy","có"},
+        {"nó","không","lại","cứ"},
+        {"họ","không","đang","đã"},
+        {"chúng","ta","tôi","mình"},
+        {"người","ta","dùng","yêu"},
+        {"ai","cũng","đó","biết"},
+        {"là","gì","một","sao"},
+        {"đang","làm","ở","đi"},
+        {"đã","có","được","làm"},
+        {"sẽ","không","được","làm"},
+        {"vẫn","chưa","không","còn"},
+        {"chưa","có","biết","được"},
+        {"còn","không","có","lại"},
+        {"phải","làm","không","có"},
+        {"cần","phải","làm","gì"},
+        {"nên","làm","không","mới"},
+        {"đi","làm","chơi","ăn"},
+        {"ăn","cơm","gì","sáng"},
+        {"ở","đâu","nhà","đây"},
+        {"về","nhà","việc","đâu"},
+        {"ra","sao","ngoài","đây"},
+        {"vào","đây","trong","lúc"},
+        {"cho","mình","tôi","biết"},
+        {"với","nhau","bạn","mình"},
+        {"của","mình","bạn","tôi"},
+        {"để","làm","mình","tôi"},
+        {"vì","sao","vậy","thế"},
+        {"nếu","không","có","bạn"},
+        {"nhưng","mà","không","vẫn"},
+        {"hoặc","là","không","có"},
+        {"và","các","những","không"},
+        {"thì","phải","sao","không"},
+        {"lại","không","bị","còn"},
+        {"bị","lỗi","sao","mất"},
+        {"dùng","được","thử","để"},
+        {"thấy","rất","không","sao"},
+        {"biết","là","làm","không"},
+        {"nghĩ","là","sao","vậy"},
+        {"nói","là","chuyện","gì"},
+        {"hỏi","thăm","xem","là"},
+        {"xem","sao","thử","phim"},
+        {"tải","về","xuống","ứng"},
+        {"mở","ra","lên","ứng"},
+        {"tắt","đi","máy","nguồn"},
+        {"sửa","lỗi","lại","chữa"},
+        {"mua","hàng","được","ở"},
+        {"bán","hàng","không","giá"},
+        {"gửi","cho","lại","tin"},
+        {"nhận","được","hàng","tin"},
+        {"gõ","tiếng","chữ","văn"},
+        {"chỉnh","sửa","lại","cài"},
+        {"cài","đặt","lại","thử"},
+        {"xin","chào","lỗi","cảm"},
+        {"chào","bạn","buổi","anh"},
+        {"cảm","ơn","thấy","giác"},
+        {"ơn","bạn","nhiều","anh"},
+        {"rất","nhiều","vui","tốt"},
+        {"quá","trời","nhiều","đi"},
+        {"hơi","bị","lâu","khó"},
+        {"hôm","nay","qua","nào"},
+        {"nay","có","đi","làm"},
+        {"ngày","mai","nay","nào"},
+        {"buổi","sáng","tối","chiều"},
+        {"bây","giờ","lâu","nhiêu"},
+        {"lúc","nào","đó","này"},
+        {"khi","nào","có","mà"},
+        {"thời","gian","tiết","điểm"},
+        {"điện","thoại","tử","máy"},
+        {"máy","tính","ảnh","lạnh"},
+        {"bàn","phím","làm","ăn"},
+        {"ứng","dụng","xử","cử"},
+        {"phần","mềm","trăm","nào"},
+        {"mạng","xã","hội","internet"},
+        {"tiếng","việt","anh","trung"},
+        {"việt","nam","ngữ","hóa"},
+        {"học","tập","sinh","hỏi"},
+        {"công","việc","ty","cụ"},
+        {"việc","làm","gì","này"},
+        {"nhà","mình","hàng","ở"},
+        {"tiền","bạc","mặt","lương"},
+        {"giá","bao","nhiêu","rẻ"},
+        {"bao","nhiêu","giờ","lâu"},
+        {"nhiêu","tiền","đó","vậy"},
+        {"sao","vậy","lại","không"},
+        {"gì","vậy","đó","không"},
+        {"đâu","rồi","vậy","đó"},
+        {"thế","nào","giới","này"},
+        {"vậy","à","sao","thì"},
+        {"này","là","có","không"},
+        {"đó","là","không","có"},
+        {"đây","là","rồi","nhé"},
+        {"những","người","điều","cái"},
+        {"các","bạn","anh","loại"},
+        {"một","chút","mình","cách"},
+        {"hai","người","cái","ngày"},
+        {"nhiều","hơn","người","lắm"},
+        {"ít","nhất","khi","hơn"},
+        {"hơn","nữa","là","nhiều"},
+        {"nhất","là","định","trên"},
+        {"tốt","hơn","nhất","lắm"},
+        {"đúng","rồi","không","là"},
+        {"rồi","nhé","đó","à"},
+        {"ok","nhé","bạn","anh"},
+        {"alo","bạn","anh","em"}
     };
+    private static final String[] FALLBACK_NEXT_WORDS = {
+        "không", "là", "có", "được", "và", "của"
+    };
+
     static List<String> contextualPredictions(CharSequence before){
-        if(before==null||before.length()==0)return Collections.emptyList();
-        char last=before.charAt(before.length()-1);
-        if(last!=' '&&last!='\t')return Collections.emptyList();
-        String context=java.text.Normalizer.normalize(before,java.text.Normalizer.Form.NFC)
-            .toLowerCase(Locale.ROOT).trim().replaceAll("[ \t]+"," ");
+        return contextualPredictions(before, "");
+    }
+
+    static List<String> contextualPredictions(CharSequence before, String fallbackWord){
+        String context = "";
+        if (before != null && before.length() > 0) {
+            char last = before.charAt(before.length() - 1);
+            if (last == ' ' || last == '\t') {
+                context = java.text.Normalizer.normalize(before, java.text.Normalizer.Form.NFC)
+                    .toLowerCase(Locale.ROOT).trim().replaceAll("[ \t]+", " ");
+            } else if (fallbackWord != null && !fallbackWord.isEmpty()) {
+                // Handle Binder IPC lag right after committing space or candidate word
+                String norm = java.text.Normalizer.normalize(before, java.text.Normalizer.Form.NFC)
+                    .toLowerCase(Locale.ROOT).trim().replaceAll("[ \t]+", " ");
+                String cleanFallback = fallbackWord.toLowerCase(Locale.ROOT).trim();
+                if (norm.equals(cleanFallback) || norm.endsWith(" " + cleanFallback)) {
+                    context = norm;
+                } else {
+                    context = norm.isEmpty() ? cleanFallback : norm + " " + cleanFallback;
+                }
+            }
+        } else if (fallbackWord != null && !fallbackWord.isEmpty()) {
+            context = fallbackWord.toLowerCase(Locale.ROOT).trim();
+        }
+        if (context.isEmpty()) return Collections.emptyList();
         String[] best=null;
         for(String[] entry:NEXT_WORDS){
             if(context.equals(entry[0])||context.endsWith(" "+entry[0])){
@@ -576,16 +760,33 @@ public final class Vietnamese {
             if(!NativeSettings.get("a3","O1",true))return new ArrayList<>();
             InputConnection input=connection();
             CharSequence before=input==null?null:input.getTextBeforeCursor(256,0);
-            List<String> contextual = contextualPredictions(before);
-            if (!contextual.isEmpty()) return contextual;
-            if (learnAllowed && personal != null && previousWord != null && !previousWord.isEmpty()) {
-                return personal.suggest("", previousWord, 7);
+            String lastWord = previousWord != null && !previousWord.isEmpty() ? previousWord : "";
+            if (lastWord.isEmpty() && before != null && before.length() > 0) {
+                char last = before.charAt(before.length() - 1);
+                if (last == ' ' || last == '\t') {
+                    lastWord = extractLastWord(before);
+                }
             }
-            return contextual;
+            List<String> contextual = contextualPredictions(before, lastWord);
+            if (lastWord.isEmpty() && contextual.isEmpty()) return Collections.emptyList();
+            LinkedHashSet<String> ranked = new LinkedHashSet<>();
+            if (personal != null && !lastWord.isEmpty()) {
+                ranked.addAll(personal.suggest("", lastWord, 7));
+            }
+            ranked.addAll(contextual);
+            if (!lastWord.isEmpty() && ranked.size() < 3) {
+                for (String fallback : FALLBACK_NEXT_WORDS) {
+                    if (!fallback.equalsIgnoreCase(lastWord)) {
+                        ranked.add(fallback);
+                        if (ranked.size() >= 3) break;
+                    }
+                }
+            }
+            return new ArrayList<>(ranked);
         }
         LinkedHashSet<String> ranked=new LinkedHashSet<>();
         if(raw.length()>0)ranked.add(rendered);
-        if(learnAllowed&&personal!=null)ranked.addAll(personal.suggest(rendered,previousWord,7));
+        if(personal!=null)ranked.addAll(personal.suggest(rendered,previousWord,7));
         if(raw.length()>0&&lexicon!=null)ranked.addAll(lexicon.suggest(rendered,7));
         List<String> words=new ArrayList<>(ranked);if(words.size()>8)words=new ArrayList<>(words.subList(0,8));
         return words;
@@ -676,6 +877,8 @@ public final class Vietnamese {
         clear();
         expected = -1;
         refresh();
+        suggestionHandler.removeCallbacks(refreshAfterTyping);
+        suggestionHandler.postDelayed(refreshAfterTyping, 32);
     }
 
     public static int enterIcon(View keyboard) {
