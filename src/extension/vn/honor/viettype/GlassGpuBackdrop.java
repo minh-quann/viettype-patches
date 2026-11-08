@@ -62,15 +62,16 @@ public final class GlassGpuBackdrop extends Drawable implements Choreographer.Fr
     }
     private GlassGpuBackdrop(View host){
         this.host=host;glass=new LiquidGlass(host.getContext());glass.setBackdropAnchor(host);
-        nativeSettings=host.getContext().getSharedPreferences("wetype_settings",Context.MODE_MULTI_PROCESS);
+        nativeSettings=host.getContext().getSharedPreferences("wetype_settings",0);
         settings=LiquidGlass.preferences(host.getContext());
         nativeSettings.registerOnSharedPreferenceChangeListener(changed);
         settings.registerOnSharedPreferenceChangeListener(changed);
         host.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
-            public void onViewAttachedToWindow(View v){schedule();}
+            public void onViewAttachedToWindow(View v){if(GlassGpuProvider.bridge!=null)schedule();}
             public void onViewDetachedFromWindow(View v){stop();surface=null;}
         });
         host.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            if(GlassGpuProvider.bridge==null)return;
             if(host.getForeground()==GlassGpuBackdrop.this && host.isAttachedToWindow() && host.isShown()){
                 if(!scheduled && (frame==null || needsCapture)) wake();
             } else if (!host.isShown() && (frame!=null || watchedBridge!=null)){
@@ -107,11 +108,10 @@ public final class GlassGpuBackdrop extends Drawable implements Choreographer.Fr
         }
         IBinder bridge=GlassGpuProvider.bridge;
         if(bridge==null || !bridge.isBinderAlive()){
-            watchedBridge=null;schedule(120);
+            watchedBridge=null;
             if(frame!=null){frame=null;node.discardDisplayList();glass.backdrop(null,0,0,0,0,false);suppressBlur(false);invalidateSelf();}
             return;
         }
-        schedule(120);
         if(pending || watchPending || SystemClock.uptimeMillis()<retry)return;
         try{
             if(surface==null || !surface.isValid())surface=surfaceSource.get();

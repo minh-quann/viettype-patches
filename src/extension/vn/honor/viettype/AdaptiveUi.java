@@ -20,7 +20,7 @@ public final class AdaptiveUi {
         java.lang.ref.WeakReference<android.view.View> ref = new java.lang.ref.WeakReference<>(root);
         root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
             android.view.View view = ref.get();
-            if (view != null) { nativeLabels(view); ClipboardExtras.adjust(view); }
+            if (view != null && view.isShown()) { nativeLabels(view); ClipboardExtras.adjust(view); }
         });
     }
     public static void init(android.content.Context context) {

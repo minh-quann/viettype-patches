@@ -48,6 +48,7 @@ public final class GlassGpuProvider extends ContentProvider {
         if(next==null)throw new IllegalArgumentException("Missing GPU bridge");
         if(!next.equals(bridge))android.util.Log.i("BuwinGlass", "GPU backdrop bridge connected");
         bridge = next;
+        new Handler(Looper.getMainLooper()).post(GlassGpuBackdrop::wakeAll);
         return Bundle.EMPTY;
     }
     public Cursor query(Uri u,String[] p,String s,String[] a,String o){return null;}

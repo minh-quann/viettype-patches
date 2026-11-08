@@ -93,7 +93,10 @@ public final class Vietnamese {
         }
     }
 
+    private static boolean clipboardSettingsInitDone;
+
     private static void initClipboardSettings(Context context) {
+        if (clipboardSettingsInitDone) return;
         try {
             ClassLoader cl = context.getClassLoader();
             Class<?> a3Class = Class.forName("com.tencent.wetype.plugin.hld.utils.a3", false, cl);
@@ -106,6 +109,7 @@ public final class Vietnamese {
             Object r2Instance = r2Class.getField("a").get(null);
             r2Class.getMethod("F1", String.class, boolean.class).invoke(r2Instance, "ime_enable_image_group", true);
             r2Class.getMethod("F1", String.class, boolean.class).invoke(r2Instance, "ime_enable_image_group_for_image_check", true);
+            clipboardSettingsInitDone = true;
         } catch (Throwable t) {
             android.util.Log.w("VietType", "Cannot pre-enable clipboard flags via reflection", t);
         }
@@ -155,7 +159,9 @@ public final class Vietnamese {
         initReflection(service.getClassLoader());
         initClipboardSettings(service);
         loadDictionary(service.getApplicationContext());
-        refresh();
+        if (service.isInputViewShown()) {
+            refresh();
+        }
     }
 
     private static synchronized void loadDictionary(final Context context) {
@@ -551,7 +557,7 @@ public final class Vietnamese {
 
     private static void refresh() {
         InputMethodService service = current.get();
-        if (service == null) return;
+        if (service == null || !service.isInputViewShown()) return;
         if (android.os.Looper.myLooper() != service.getMainLooper()) {
             new android.os.Handler(service.getMainLooper()).post(Vietnamese::refresh);
             return;
