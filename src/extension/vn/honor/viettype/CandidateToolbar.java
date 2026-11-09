@@ -5,6 +5,8 @@ import java.util.*;
 /** Preserve the host controls and center the host's self-drawn candidate row. */
 public final class CandidateToolbar {
  static final Map<View,State> states=new WeakHashMap<>();
+ // Locked native icon geometry per candidate view: {cx, left, top, centerY, normalW, normalH}; survives hide().
+ static final Map<View,int[]> geometry=new WeakHashMap<>();
  static final class State {
   android.animation.ValueAnimator transition;
   Map<String, CandidateWordMotion> wordMotions = Collections.emptyMap();
@@ -22,7 +24,12 @@ public final class CandidateToolbar {
    state.index=state.parent.indexOfChild(logo);state.params=logo.getLayoutParams();
    state.scroll=scroll;state.scrollParams=scroll.getLayoutParams();
    state.image=(View)ClipboardExtras.call(candidate,"getLogoIv");state.imageParams=state.image.getLayoutParams();
-   if(state.image.getWidth()>0&&state.image.getHeight()>0){android.graphics.Rect imageBounds=new android.graphics.Rect(0,0,state.image.getWidth(),state.image.getHeight()),normalBounds=new android.graphics.Rect(0,0,normal.getWidth(),normal.getHeight());((ViewGroup)candidate).offsetDescendantRectToMyCoords(state.image,imageBounds);((ViewGroup)candidate).offsetDescendantRectToMyCoords(normal,normalBounds);state.imageCx=imageBounds.centerX();state.imageLeft=imageBounds.left-normalBounds.left;state.imageTop=imageBounds.top-normalBounds.top;state.centerY=imageBounds.centerY()-normalBounds.top;}
+   // Measure the native icon only from a settled native layout; right after hide() the restored
+   // params are not laid out yet, and measuring then made the row jump up/down between shows.
+   int[] g=geometry.get(candidate);
+   boolean settled=!normal.isLayoutRequested()&&!state.image.isLayoutRequested()&&!state.parent.isLayoutRequested()&&state.image.getTranslationX()==0;
+   if(settled&&state.image.getWidth()>0&&state.image.getHeight()>0&&(g==null||g[4]!=normal.getWidth()||g[5]!=normal.getHeight())){android.graphics.Rect imageBounds=new android.graphics.Rect(0,0,state.image.getWidth(),state.image.getHeight()),normalBounds=new android.graphics.Rect(0,0,normal.getWidth(),normal.getHeight());((ViewGroup)candidate).offsetDescendantRectToMyCoords(state.image,imageBounds);((ViewGroup)candidate).offsetDescendantRectToMyCoords(normal,normalBounds);g=new int[]{imageBounds.centerX(),imageBounds.left-normalBounds.left,imageBounds.top-normalBounds.top,imageBounds.centerY()-normalBounds.top,normal.getWidth(),normal.getHeight()};geometry.put(candidate,g);}
+   if(g!=null){state.imageCx=g[0];state.imageLeft=g[1];state.imageTop=g[2];state.centerY=g[3];}
    states.put(candidate,state);
    state.start=Math.max(logo.getWidth(),state.params.width);if(state.start<=0)state.start=ClipboardExtras.dp(logo,56);
    final State saved=state;state.layout=(v,l,t,r,b,ol,ot,or,ob)->center(scroll,saved.start,saved.centerY);
