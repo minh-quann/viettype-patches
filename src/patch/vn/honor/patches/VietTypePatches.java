@@ -274,9 +274,7 @@ public final class VietTypePatches {
         "io.sentry.android.core.SentryPerformanceProvider",
         "com.tencent.rmonitor.launch.AppLaunchMonitorInstaller",
         "com.tencent.upgrade.download.UpdateFileProvider",
-        "com.tencent.wetype.plugin.hld.reactnative.activity.FeedbackChatActivity",
-        "com.tencent.wetype.ipcinvoker.service.MainProcessIPCService",
-        "com.tencent.wetype.ipcinvoker.service.HldProcessIPCService"
+        "com.tencent.wetype.plugin.hld.reactnative.activity.FeedbackChatActivity"
     ));
 
     private static void brandManifest(File file) throws Exception {
@@ -1002,64 +1000,6 @@ public final class VietTypePatches {
         suppressMethod(ctx, "Lcom/tencent/feedback/eup/CrashReport;", "initCrashReport", "return-void", "Landroid/content/Context;", "Ljava/lang/String;", "Z");
         suppressMethod(ctx, "Lcom/tencent/feedback/eup/CrashReport;", "initCrashReport", "return-void", "Landroid/content/Context;", "Ljava/lang/String;", "Z", "Lcom/tencent/feedback/eup/c;");
         suppressMethod(ctx, "Lcom/tencent/feedback/eup/CrashReport;", "initCrashReport", "return-void", "Landroid/content/Context;", "Ljava/lang/String;", "Z", "Lcom/tencent/feedback/eup/c;", "J");
-
-        // Suppress WetapBusinessApi background cloud sync, telemetry, ABTest, remote cmd & feature polling
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/q;", "N", "return-void", "Landroid/content/Context;", "Z");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/q;", "V", "return-void", "Ljava/lang/String;", "Ljava/lang/String;", "Z");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/q;", "W", "return-void", "[Ljava/lang/String;", "Z");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/q;", "Z", "return-void");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/q;", "e0", "return-void");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/q;", "f0", "const/4 v0, 0x0\nreturn v0");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/q;", "F", "return-void");
-
-        // Suppress background usage & session reporters
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/report/e0;", "onWindowShown", "return-void", "Lcom/tencent/wetype/plugin/hld/j;");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/report/e0;", "onWindowHidden", "return-void");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/report/e0;", "onFinishInput", "return-void");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/report/e0;", "v1", "return-void");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/report/e0;", "w1", "return-void", "J");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/model/report/e0;", "x1", "return-void");
-
-        // Suppress performance telemetry & ANR/frame monitors
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/performance/d;", "onWindowShown", "return-void", "Lcom/tencent/wetype/plugin/hld/j;");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/performance/d;", "A", "return-void", "Ljava/lang/String;", "Ljava/lang/String;", "I", "Z", "Z");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/performance/d;", "D", "return-void", "Z");
-        for (String m : Arrays.asList("c", "d", "e", "t", "u", "v", "w", "y", "z")) {
-            suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/performance/d;", m, "return-void");
-        }
-
-        // Suppress ABTest background network fetch
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/abtest/g;", "onWindowShown", "return-void", "Lcom/tencent/wetype/plugin/hld/j;");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/abtest/g;", "onWindowHidden", "return-void");
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/abtest/g;", "k0", "return-void", "I");
-        for (String m : Arrays.asList("c", "d", "g0", "h0", "i0", "j0", "m0", "n0", "o0", "p0", "q0", "t0")) {
-            suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/abtest/g;", m, "return-void");
-        }
-
-        // Suppress remote command & feature config background polling
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/cmd/l;", "onWindowShown", "return-void", "Lcom/tencent/wetype/plugin/hld/j;");
-        for (String m : Arrays.asList("c", "j", "l")) {
-            suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/cmd/l;", m, "return-void", "Z");
-        }
-        for (String m : Arrays.asList("d", "e", "f", "m", "q", "r", "s", "t")) {
-            suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/cmd/l;", m, "return-void");
-        }
-        suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/feature/j;", "onWindowShown", "return-void", "Lcom/tencent/wetype/plugin/hld/j;");
-        for (String m : Arrays.asList("g", "k", "m")) {
-            suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/feature/j;", m, "return-void", "Z", "Z");
-        }
-        for (String m : Arrays.asList("c", "d", "e", "f", "u", "w", "x", "y", "z", "A", "B", "D", "E", "F", "G")) {
-            suppressMethod(ctx, "Lcom/tencent/wetype/plugin/hld/feature/j;", m, "return-void");
-        }
-
-        // Suppress RMonitor / Bugly FPS & Matrix lifecycle background threads
-        for (String m : Arrays.asList("createSubThread", "tryFetchDataDelay", "onForeground", "onBackground")) {
-            suppressMethod(ctx, "Lcom/tencent/bugly/impl/FPSCallbackWrapper;", m, "return-void");
-        }
-        for (String m : Arrays.asList("runInMonitorThread", "runInLogThread", "runInDumpThread")) {
-            suppressMethod(ctx, "Lcom/tencent/bugly/common/thread/ThreadManager$Companion;", m, "return-void", "Ljava/lang/Runnable;", "J");
-        }
-        suppressMethod(ctx, "Lcom/tencent/matrix/lifecycle/MatrixLifecycleThread;", "checkTimeout", "return-void", "Ljava/util/concurrent/ConcurrentHashMap;");
     }
 
     public static final ResourcePatch compactKeyboard = PatchKt.resourcePatch(

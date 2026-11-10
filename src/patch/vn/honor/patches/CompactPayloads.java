@@ -13,16 +13,7 @@ public final class CompactPayloads {
 
     public static boolean remove(String name) {
         if (STRIPPED_ASSETS.contains(name)) return true;
-        if (name.startsWith("assets/config/beta/") || name.startsWith("assets/config/dev/")) {
-            // Keep English dictionary and base configs, strip ALL Chinese models, handwriting, wubi, pinyin
-            if (name.endsWith("/")
-                    || name.endsWith("/bwen.bin")
-                    || name.endsWith("/enfont.bin")
-                    || name.endsWith("/index.json")) {
-                return false;
-            }
-            return true;
-        }
+        if (name.endsWith("/hwd_hand_write.bin")) return true;
         if (name.startsWith("assets/keyboard/output/")) {
             return name.matches("assets/keyboard/output/(?:HandWrite|S27Handwrite|S28Handwrite|S1ChineseT9"
                 + "|S7Stroke|S8DoublePin|S9DoublePin|S17WuBi).*\\.json");
