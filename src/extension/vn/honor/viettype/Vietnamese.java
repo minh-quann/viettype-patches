@@ -51,7 +51,7 @@ public final class Vietnamese {
         while (start > 0 && Character.isLetter(text.charAt(start - 1))) start--;
         return start < end ? UserWords.clean(text.subSequence(start, end).toString()) : "";
     }
-    public static boolean onHostCandidates(Object view){if(publishing)return false;if(view instanceof View)nativeCandidateView=new WeakReference<>((View)view);if(current.get()==null||!active())return true;if(!hostRefreshPosted){hostRefreshPosted=true;InputMethodService service=current.get();if(service!=null)new android.os.Handler(service.getMainLooper()).post(()->{hostRefreshPosted=false;refresh();});}return true;}
+    public static boolean onHostCandidates(Object view){if(publishing)return false;if(view instanceof View){nativeCandidateView=new WeakReference<>((View)view);CandidateToolbar.clearHostPreedit((View)view);}if(current.get()==null||!active())return true;if(!hostRefreshPosted){hostRefreshPosted=true;InputMethodService service=current.get();if(service!=null)new android.os.Handler(service.getMainLooper()).post(()->{hostRefreshPosted=false;refresh();});}return true;}
     public static boolean onHostCandidateClear(){return active()&&!publishing&&!closing;}
 
 
@@ -535,6 +535,7 @@ public final class Vietnamese {
         View cv = findCandidateView(original);
         if (cv != null) {
             nativeCandidateView = new WeakReference<>(cv);
+            CandidateToolbar.clearHostPreedit(cv);
         }
         loadDictionary(service.getApplicationContext());
         return original;
@@ -567,7 +568,10 @@ public final class Vietnamese {
             View decor = service.getWindow().findViewById(android.R.id.content);
             if (decor != null) {
                 cv = findCandidateView(decor);
-                if (cv != null) nativeCandidateView = new WeakReference<>(cv);
+                if (cv != null) {
+                    nativeCandidateView = new WeakReference<>(cv);
+                    CandidateToolbar.clearHostPreedit(cv);
+                }
             }
         }
         if (cv == null || !reflectionInitDone) return;
