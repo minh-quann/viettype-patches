@@ -76,4 +76,18 @@ public class CandidateToolbarTest {
 
  @Test public void hostMarginChangesCannotMoveMenuOrAccumulateOffsets(){Candidate c=new Candidate();c.layout(0,0,400,100);c.original.layout(0,0,400,100);c.normal.layout(0,0,400,100);c.logo.layout(0,0,100,100);c.image.layout(20,20,80,80);CandidateToolbar.show(c);c.normal.layout(16,0,400,100);c.logo.layout(0,0,100,100);c.image.layout(20,20,80,80);CandidateToolbar.State state=CandidateToolbar.states.get(c);CandidateToolbar.alignImage(c,state);float before=c.image.getTranslationX();for(int i=0;i<5;i++)CandidateToolbar.alignImage(c,state);assertEquals(before,c.image.getTranslationX(),0);android.graphics.Rect r=new android.graphics.Rect(0,0,60,60);c.offsetDescendantRectToMyCoords(c.image,r);assertEquals(50,r.centerX()+c.image.getTranslationX(),0);CandidateToolbar.hide(c);assertEquals(0,c.image.getTranslationX(),0);}
 
+ @Test public void candidateIconsRemainLockedVerticallyWithoutDrift(){
+  ClipboardCandidate c=new ClipboardCandidate();
+  c.layout(0,0,400,100);c.original.layout(0,0,400,100);c.normal.layout(0,0,400,100);
+  c.logo.layout(0,0,100,100);c.image.layout(20,20,80,80);c.close.layout(320,20,380,80);
+  CandidateToolbar.show(c);
+  CandidateToolbar.State state=CandidateToolbar.states.get(c);
+  CandidateToolbar.alignImage(c,state);
+  assertEquals(0,c.image.getTranslationY(),0);
+  assertEquals(0,c.close.getTranslationY(),0);
+  RelativeLayout.LayoutParams icon=(RelativeLayout.LayoutParams)c.image.getLayoutParams();
+  assertNotEquals(0,icon.getRule(RelativeLayout.CENTER_VERTICAL));
+  assertEquals(0,icon.getRule(RelativeLayout.ALIGN_PARENT_TOP));
+  CandidateToolbar.hide(c);
+ }
 }

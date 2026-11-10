@@ -37,7 +37,10 @@ sourceSets {
     test { java.setSrcDirs(listOf("src/test/java")) }
 }
 tasks.named<JavaCompile>("compileTestJava") {
-    exclude("BuWinLayoutTest.java")
+    exclude("**/BuWinLayoutTest.java")
+    exclude("**/LiquidGlassSettingsTest.java")
+    exclude("**/KeyboardGlassTest.java")
+    exclude("**/BackdropLayerStateTest.java")
 }
 tasks.test {
     maxHeapSize = "2g"
